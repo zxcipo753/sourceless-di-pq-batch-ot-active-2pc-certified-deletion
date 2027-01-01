@@ -4,6 +4,12 @@ title: "Sourceless Device-Independent Post-Quantum Batch Oblivious Transfer, Act
 message: "Please cite the accompanying preprint if you use the results or the verification program."
 version: "1.2.0"
 date-released: "2027-01-01"
+abstract: >-
+  The accompanying Python program runs 68 deterministic groups of finite
+  checks for the preprint, including mixed bilateral commands, interrupted
+  transactions and selective delivery in a three-party circuit. Section 28
+  distinguishes examples for the current protocols from supplementary
+  calculations. These examples do not establish security.
 authors:
   - family-names: "Peng"
     given-names: "Qian"
@@ -19,10 +25,12 @@ keywords:
   - "device-independent quantum cryptography"
   - "certified deletion"
   - "publicly verifiable deletion"
-  - "transcript non-malleability"
+  - "statistical erasure privacy"
+  - "computational integrity of endorsed records"
   - "two-party computation"
   - "active multiparty computation"
   - "dishonest majority"
+  - "selective abort"
   - "commuting-operator model"
   - "von Neumann algebras"
 preferred-citation:
@@ -44,4 +52,8 @@ preferred-citation:
     - type: doi
       value: "10.5281/zenodo.25856594"
       description: "Concept DOI for all releases of the preprint."
-  notes: "Preprint."
+  notes: >-
+    Preprint. Bilateral non-malleability concerns the exact endorsed
+    classical record under an authenticated honest root. Public integrity
+    averages over fresh keys. Erasure privacy at the issuer's decision
+    is statistical. Theorems C and D specify distinct simulation interfaces.

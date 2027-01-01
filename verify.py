@@ -7,6 +7,8 @@ checks share a runner. They test examples and identities at finite sizes.
 Python 3.8+ with assertions enabled. All inputs are local constants or samples
 from explicitly seeded private generators. Only the standard library is used.
 PW denotes the companion encryption paper cited in the bibliography.
+Section 28 and README.md map the group numbers to the manuscript and
+identify supplementary examples, including the legacy seven-bit code.
 """
 from collections import Counter, defaultdict
 from fractions import Fraction as F
@@ -2040,8 +2042,13 @@ def key_ok(mats, c, opening, pi):
     if bitxor(k, bitmat(v, z)) != y:
         return False
     th, a1 = k[:8], k[8:16]
-    return (len(pi) == 8 and th[:2] == pi[:2] == (0, 0)
-            and 0 < sum(th) < 6
+    if th[:2] != (0, 0) or not 0 < sum(th) < 6:
+        return False
+    if any(bit and not t for bit, t in zip(a1, th)):
+        return False
+    if pi is None:  # READ still checks the opening and its padding.
+        return True
+    return (len(pi) == 8 and pi[:2] == (0, 0)
             and a1 == tuple(bit*t for bit, t in zip(pi, th)))
 
 
@@ -2056,33 +2063,39 @@ def read(mats, c, opening, r):
 
 
 def accepts(root, rec):
-    # ERASE/ERASE transcript on the toy fixed-format domain below.
+    # Fixed-size two-direction fixture, in issuer order within the record.
     body, sigs = rec
     start, responses, openings = body
     header, header_sigs = start
     context, mats, arrays, ciphertexts = header
     who = root[0]
     if (mats[who], tuple(tuple(tuple(v[who] for v in pair) for pair in slot)
-                         for slot in arrays[who])) != root[1:]:
+                         for slot in arrays[who]), context) != root[1:]:
         return False
-    if not context or len(sigs) != 2:
+    if not context or any(len(pair) != 2 for pair in
+                          (header_sigs, responses, openings, sigs)):
         return False
     for i in (0, 1):
         if not signature_ok(mats, arrays, i, 0, header, header_sigs[i]):
             return False
         (command, pi), sig = responses[i]
-        if command != b"erase" or not signature_ok(
-                mats, arrays, 1-i, 1, (start, i, (command, pi)), sig):
+        if command not in (b"erase", b"read") or (command == b"read" and pi != ()):
             return False
-        if not key_ok(mats, ciphertexts[i], openings[i], pi):
+        if command == b"erase" and (not isinstance(pi, tuple) or len(pi) != 8):
+            return False
+        if not signature_ok(mats, arrays, 1-i, 1, (start, i, (command, pi)), sig):
+            return False
+        if not key_ok(mats, ciphertexts[i], openings[i],
+                      pi if command == b"erase" else None):
             return False
         if not signature_ok(mats, arrays, i, 2, body, sigs[i]):
             return False
     return True
 
 
-def protocol_fixture(bad_role):
-    rng = Random(2031 + bad_role)
+def receipt_material(bad_role, case):
+    # Distinct setup for each execution, even when the same role is honest.
+    rng = Random(2031 + bad_role + 2 * case)
     parties = (0, 1)
     mats = tuple(tuple(0 if i == bad_role else rng.getrandbits(WIDTH)
                        for _ in range(WIDTH + STEP)) for i in parties)
@@ -2094,10 +2107,22 @@ def protocol_fixture(bad_role):
     honest = 1 - bad_role
     primary = tuple(tuple(tuple(h[honest] for h in pair)
                           for pair in slot) for slot in arrays[honest])
-    root = honest, mats[honest], primary
+    context = b"example/%d" % (case + 1)
+    root = honest, mats[honest], primary, context
     msgs = ((1, 0, 0), (0, 1, 1, 1))
     caps = [capsule(rng, mats, msg) for msg in msgs]
     ciphertexts, opens, words, data = map(tuple, zip(*caps))
+    header = (context, mats, arrays, ciphertexts)
+    head_sigs = tuple(sign_stage(mats, priv, i, 0, header) for i in parties)
+    return root, priv, (header, head_sigs), msgs, opens, words, data
+
+
+def protocol_fixture(bad_role):
+    parties = (0, 1)
+    honest = 1 - bad_role
+    root, priv, start, msgs, opens, words, data = receipt_material(bad_role, 0)
+    header, head_sigs = start
+    _, mats, arrays, ciphertexts = header
     for i in parties:
         check(read(mats, ciphertexts[i], opens[i], data[i]) == msgs[i],
               "same key on READ")
@@ -2106,9 +2131,6 @@ def protocol_fixture(bad_role):
               "tested bit changed")
         check(key_ok(mats, ciphertexts[i], opens[i], flip(words[i], 2)),
               "raw proof alone leaves a free position")
-    header = (b"example/1", mats, arrays, ciphertexts)
-    head_sigs = tuple(sign_stage(mats, priv, i, 0, header) for i in parties)
-    start = header, head_sigs
     ds = tuple((b"erase", pi) for pi in words)
     responses = tuple((ds[i], sign_stage(mats, priv, 1-i, 1, (start, i, ds[i])))
                       for i in parties)
@@ -2143,6 +2165,84 @@ def protocol_fixture(bad_role):
     check(not accepts(root, (body, sigs[:1])), "missing signature")
 
 
+def mixed_receipts(issuer):
+    # The honest issuer's direction is the only mark. The peer's plaintext
+    # stays fixed and is read using the actual opening, even on a late stop.
+    other = 1 - issuer
+    root, priv, start, msgs, openings, evidence, data = receipt_material(other, 1)
+    _, mats, arrays, ciphertexts = start[0]
+    marked = {issuer}
+    dummy = tuple((0,) * len(m) if i in marked else m
+                  for i, m in enumerate(msgs))
+    assert dummy[other] == msgs[other] and dummy[issuer] != msgs[issuer]
+    responses = [None, None]
+    # Holders send in controller order. No issuer opens on a missing response.
+    for holder in (0, 1):
+        i = 1 - holder
+        cmd = (b"erase", evidence[i]) if i in marked else (b"read", ())
+        signed = (start, i, cmd)
+        sig = sign_stage(mats, priv, holder, 1, signed)
+        assert signature_ok(mats, arrays, holder, 1, signed, sig)
+        responses[i] = (cmd, sig)
+        if holder == 0:
+            partial = tuple(r for r in responses if r is not None)
+            assert not accepts(root, ((start, partial, ()), ()))
+    responses = tuple(responses)
+    sent, decisions, recovered = (), set(), {}
+    for i in (0, 1):
+        (command, pi), _ = responses[i]
+        if command == b"erase":
+            assert key_ok(mats, ciphertexts[i], openings[i], pi)
+            decisions.add(i)
+        else:
+            assert key_ok(mats, ciphertexts[i], openings[i], None)
+            recovered[i] = read(mats, ciphertexts[i], openings[i], data[i])
+        sent += (openings[i],)
+        # Stop after either opening. A previous release cannot be recalled.
+        assert decisions == marked.intersection(range(len(sent)))
+        assert recovered == ({other: dummy[other]} if other < len(sent) else {})
+        assert not accepts(root, ((start, responses, sent), ()))
+
+    body = start, responses, sent
+    sigs = tuple(sign_stage(mats, priv, i, 2, body) for i in (0, 1))
+    # The second signer can present a full receipt later even if the first
+    # signer never received the return packet. A late replay is identical.
+    delivered = (body, sigs[:1])
+    assert not accepts(root, delivered)
+    assert decisions == marked and set(recovered).isdisjoint(marked)
+    late = body, sigs
+    wrong_context = root[:-1] + (b"another instance",)
+    wrong_key = (issuer, mats[other], root[2], root[3])
+    assert [accepts(pin, late) for pin in (root, wrong_key, wrong_context, root)] == [
+        True, False, False, True]
+    changed = list(responses)
+    changed[issuer] = ((b"read", ()), responses[issuer][1])
+    assert not accepts(root, ((start, tuple(changed), sent), sigs))
+    changed = list(responses)
+    changed[other] = ((b"read", evidence[other]), responses[other][1])
+    assert not accepts(root, ((start, tuple(changed), sent), sigs))
+
+    # Separate execution. A valid holder signature cannot authorize release
+    # on an incorrect checked bit. Preserve a preceding READ opening.
+    root2, priv2, start2, _, keys2, proofs2, _ = receipt_material(other, 2)
+    _, mats2, arrays2, caps2 = start2[0]
+    bad_word = flip(proofs2[issuer], 3)
+    replies = []
+    for i in (0, 1):
+        cmd = (b"erase", bad_word) if i == issuer else (b"read", ())
+        record = (start2, i, cmd)
+        sig = sign_stage(mats2, priv2, 1-i, 1, record)
+        assert signature_ok(mats2, arrays2, 1-i, 1, record, sig)
+        replies.append((cmd, sig))
+    released = ()
+    for i, ((command, pi), _) in enumerate(replies):
+        if command == b"erase" and not key_ok(mats2, caps2[i], keys2[i], pi):
+            break
+        released += (keys2[i],)
+    assert released == keys2[:issuer]
+    assert not accepts(root2, ((start2, tuple(replies), released), ()))
+
+
 def bilateral():
     frames = [framed(format(x, "b")) for x in range(40)]
     frames += [framed("0"*i) for i in (0, 50, 119, 120, 500)]
@@ -2150,6 +2250,7 @@ def bilateral():
         check(not x.endswith(y) and not y.endswith(x), "suffix-free digests")
     for bad_role in (0, 1):
         protocol_fixture(bad_role)
+        mixed_receipts(1 - bad_role)
 
 
 # Multiparty protocols and simulation bounds
@@ -2353,6 +2454,10 @@ def repetition_and_budget():
         j0 = edges * (4 * lam**2 + 4 * lam + 32)
         v = 16 * (2 * r + edges * (b + 1) + j0 + b + 2 * lam + 1) / c
         s = -(-v.numerator // v.denominator)
+        if (k, b, lam) == (3, 1, 128):
+            assert (edges, r, j0) == (3, 261, 198240)
+            assert s == 53803892736 * 10**29
+            assert 28948 * 10**75 < s*s < 28949 * 10**75
         j1 = edges * (b + 1) * s
         assert s >= r and s * s >= max(lam**2, 2 / gamma)
         assert c * s**2 >= 2 * s * r + j0 + j1 + b + 2 * lam
@@ -2598,6 +2703,93 @@ def use(a, x, y):
     return p ^ beta * d ^ alpha * beta, t ^ alpha * v
 
 
+def guarded_prefix(packets, outputs, omit_at):
+    # Fixed three-party schedule. Parties 0 and 1 are honest. Party 2
+    # withholds readiness from 1 at one slot, if specified. Record each
+    # honest send even if one recipient has just become inactive.
+    live = (0, 1)
+    trace = []
+    for slot in range(len(packets) + 1):
+        ready = live
+        live = tuple(i for i in ready if len(ready) == 2
+                     and not (slot == omit_at and i == 1))
+        trace.append(("guard", ready, live))
+        if not live:
+            return trace, (None, None)
+        if slot == len(packets):
+            return trace, tuple(outputs[i] if i in live else None for i in (0, 1))
+        sender, tag, value = packets[slot]
+        if sender in live or sender == 2:
+            trace.append(("send", sender, tag, value, live))
+
+
+def multigate_transcript():
+    # A reduced trace of the public offsets and share openings, after
+    # successful registration and local checks. Omit the proof submessages.
+    for seed in range(4):
+        rng = Random(6010 + seed)
+        # Two full ANDs and two separately refreshed outputs. Reserve all
+        # correlations before the input bits and revisit the same tape only
+        # across alternative experiments.
+        tape = tuple(corr(*randbits(rng, 3)) for _ in range(2*6 + 2*3))
+        for x, y, z, rho0, rho1 in words(5):
+            cells = iter(enumerate(tape))
+            packets = []
+
+            def contribution(i, j, a, b):
+                slot, cell = next(cells)
+                alpha, beta = a ^ cell[1], b ^ cell[2]
+                packets.append((i, (slot, "alpha"), alpha))
+                packets.append((j, (slot, "beta"), beta))
+                left, right = use(cell, a, b)
+                assert left ^ right == a * b
+                return left, right
+
+            def gate(a, b):
+                shares = [u * v for u, v in zip(a, b)]
+                for i, j in product(range(3), repeat=2):
+                    if i != j:
+                        left, right = contribution(i, j, a[i], b[j])
+                        shares[i] ^= left
+                        shares[j] ^= right
+                return tuple(shares)
+
+            first = gate((x, 0, 0), (0, y, 0))
+            second = gate(add_bits(first, (0, 0, z)), (x, 0, 0))
+            assert xor_bits(first) == x * y
+            assert xor_bits(second) == (x * y ^ z) * x
+            outputs = []
+            cuts = []
+            for index, (wire_bits, rho) in enumerate(((first, rho0), (second, rho1))):
+                refreshed = list(wire_bits)
+                for i, j in combinations(range(3), 2):
+                    left, right = contribution(i, j, 0, 0)
+                    refreshed[i] ^= left
+                    refreshed[j] ^= right
+                refreshed[0] ^= rho
+                cuts.append(len(packets))
+                for i, bit in enumerate(refreshed):
+                    packets.append((i, (index, "output"), bit))
+                outputs.append(xor_bits(refreshed) ^ rho)
+            assert next(cells, None) is None
+            expected = ((x * y, (x * y ^ z) * x), ())
+            lists = (tuple(outputs), ())
+            full, delivered = guarded_prefix(packets, lists, None)
+            assert delivered == expected
+            # After one complete opening, only party 0 starts the next.
+            # Its packet survives, but the next guard forbids further sends.
+            cut = cuts[1]
+            partial, stopped = guarded_prefix(packets, lists, cut)
+            assert partial[:2*cut] == full[:2*cut]
+            assert partial[2*cut:] == [
+                ("guard", (0, 1), (0,)),
+                ("send", 0, (1, "output"), packets[cut][2], (0,)),
+                ("guard", (0,), ())]
+            assert stopped == (None, None)
+            _, selective = guarded_prefix(packets, lists, len(packets))
+            assert selective == (expected[0], None)
+
+
 @mpc_check
 def ordered_products_and_circuits():
     for p, d, v, x, y in words(5):
@@ -2618,6 +2810,7 @@ def ordered_products_and_circuits():
             assert xor_bits(z) == xor_bits(x) * xor_bits(y)
             assert xor_bits(add_bits(z, z)) == 0
             assert xor_bits(add_bits(x, z)) == xor_bits(x) ^ xor_bits(z)
+    multigate_transcript()
 
 
 @mpc_check
@@ -2649,6 +2842,26 @@ def output_refresh_all_coalitions():
 
 @mpc_check
 def guards_and_selective_delivery():
+    # A pre-existing classical label may correlate the equipment with an
+    # input. The setup rule has only a device result as its argument.
+    def abort(device_pass):
+        return not device_pass
+
+    joint = ((0, True), (1, False))
+    assert Counter((x, abort(ok)) for x, ok in joint) == {
+        (0, False): 1, (1, True): 1}
+    # An asymmetric start can leave a partial exchange. Inactive slots
+    # stay inert. Distinguish a missing envelope from a valid zero.
+    for n in (1, 2):
+        for approved in words(n):
+            sent = tuple(0 if a else None for a in approved)
+            frozen = tuple((v if v is not None else 0, v is None) for v in sent)
+            assert tuple(failed for _, failed in frozen) == tuple(not a for a in approved)
+            ready = {i for i, value in enumerate(sent) if value is not None}
+            for replies in words(n):
+                passed = {i for i in ready if len(ready) == n and replies[i]}
+                if not all(approved):
+                    assert not passed
     # Two honest recipients. The corrupt public speaker can equivocate on
     # messages, echoes and the guard. Honest echoes always arrive.
     for a, b, ea, eb, ra, rb, na, nb in words(8):
