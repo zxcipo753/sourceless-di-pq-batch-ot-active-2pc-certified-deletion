@@ -6,9 +6,9 @@
 \usepackage{array,tabularx}
 \usepackage[unicode,hidelinks,hypertexnames=false,bookmarksnumbered=true]{hyperref}
 \hypersetup{
-  pdftitle={Sourceless device-independent post-quantum batch oblivious transfer, active two-party computation, and certified delivery-or-erasure in general operator algebras},
+  pdftitle={Sourceless Device-Independent Post-Quantum Batch Oblivious Transfer, Active Two-Party Computation, and Bilateral Non-Malleable Certified Deletion in General Operator Algebras},
   pdfauthor={Qian Peng and Peiwei Wu},
-  pdfsubject={Device-independent quantum cryptography and certified deletion},
+  pdfsubject={Batch oblivious transfer, active two-party computation and bilateral certified deletion},
   bookmarksdepth=3,
   pdfdisplaydoctitle=true
 }
@@ -25,7 +25,7 @@
 \newtheorem*{theorem}{Theorem}
 \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
 
-\title{Sourceless device-independent post-quantum batch oblivious transfer, active two-party computation, and certified delivery-or-erasure in general operator algebras}
+\title{Sourceless Device-Independent Post-Quantum Batch Oblivious Transfer, Active Two-Party Computation, and Bilateral Non-Malleable Certified Deletion in General Operator Algebras}
 \author{Qian Peng\thanks{Corresponding author. \href{mailto:qianpeng@student.unimelb.edu.au}{qianpeng@student.unimelb.edu.au}.} \and Peiwei Wu}
 \date{January 1, 2027}
 
@@ -33,59 +33,65 @@
 \maketitle
 
 \begin{abstract}
-What remains private if the receiver in an oblivious transfer (OT) gains unlimited
-computational power after certification? We give a batch protocol in which the
-receiver's entire residual state can then be simulated statistically with one
-choice per pair of strings. For a corrupt sender the same protocol gives
-computational simulation, including the honest receiver's output. We assume
-plain decisional learning with errors against polynomial-size quantum circuits
-with independent quantum advice at the specified computational interfaces.
-A single classical controller uses private CHSH tests on two isolated
-laboratories. Both laboratories may retain memory, the source is untrusted, and the
-receiver may use one joint instrument. The analysis allows arbitrary mutually
-commuting von Neumann algebras and normal states. One offline batch suffices
-for active evaluation of general classical two-party circuits with abort.
-A dimension-free entropy inequality rules out bilateral everlasting privacy
-at successful delivery, even for bit transfer with purifiable endpoints.
-Using public-key encryption (PKE) with certified deletion, we give the
-receiver a choice after a common encrypted transmission: request delivery or
-certify erasure of both alternatives. On certified erasure the sender
-releases the actual decryption material. The proof allows a public
-extraction seed before certification and accounts for the probability of
-obtaining the receipt.
+What remains private when a receiver gains unlimited computational power?
+We construct batch oblivious transfer (OT) of strings using two isolated
+laboratories with memory and an untrusted source. A single classical controller
+runs private CHSH tests. For a corrupt receiver efficient through
+certification, we obtain statistical simulation with one choice per pair
+and arbitrary later observation. Simulation against a corrupt sender is
+computational under plain decisional learning with errors (LWE).
+One offline batch suffices for active two-party
+computation with abort. An entropy bound rules out bilateral everlasting
+privacy at successful OT delivery for purifiable endpoints. We give a separate
+option to erase both alternatives before delivery.
+
+For one transmission or two in opposite directions, we also construct a
+publicly verifiable record of each decision to read or erase. Either party
+may be dishonest. The issuer releases the same decryption material on either
+successful branch. Deletion privacy at actual erasure is statistical under
+arbitrary normal processing in commuting von Neumann algebras. Integrity of
+the entire classical record, including the last signature, assumes an
+authentic verification key and decisional LWE against polynomial-size
+quantum circuits with independent quantum advice through the tested
+presentation.
+Each participant can check its own completed record after unbounded later
+computation using $O(\lambda)$ private bits.
 \end{abstract}
 
 \section*{Introduction}
 \addcontentsline{toc}{section}{Introduction}
 
 \noindent\textbf{Two records, one decision.}
-Alice offers Bob two records, $m_0$ and $m_1$, of the same length. In a
-successful delivery with choice $1$, Bob gets $m_1$. His ideal access is to
-one whole record, not to a separate choice at each bit position. Now suppose
-Bob receives the encrypted records but cancels the request. He can instead
-certify erasure. If Alice accepts, she sends the keys for \emph{both} records,
-yet Bob's accepted view can be simulated without either one. He cannot switch
-to erasure after taking delivery.
+Alice offers Bob two records $m_0,m_1$ of equal length. If he chooses $1$,
+he receives the whole of $m_1$. He cannot choose separately at each bit.
+Suppose instead that Bob cancels after receiving the encrypted records.
+If Alice accepts his evidence of erasure, she sends the keys for \emph{both}
+records, yet Bob's accepted view can be simulated without either.
+Erasure and delivery are mutually exclusive.
+
+A second question arises when the parties exchange files in both
+directions. If Bob erases Alice's file while Alice reads his, what can
+a third party verify about their decisions?
 
 \medskip
 \noindent\textbf{Roadmap.}
-Sections~\ref{sec:1} and~\ref{sec:2} develop the classical setup and encryption
-with certified deletion. Sections~\ref{sec:3}--\ref{sec:6} build string
-transfer and protect the classical traffic. Section~\ref{sec:7} compiles one
-batch into active computation. Sections~\ref{sec:8} and~\ref{sec:9} explain
-the limit on delivery and construct the erasure alternative.
+Sections~\ref{sec:1}--\ref{sec:6} develop encryption with certified deletion,
+string OT and protection of classical traffic. Section~\ref{sec:7} compiles one
+batch into active computation. Sections~\ref{sec:8} and~\ref{sec:9} separate
+delivery from erasure. Sections~\ref{sec:bilateral}--\ref{sec:integrity}
+construct and analyze bilateral receipts. Section~\ref{sec:limits} gives
+two limits on what a public reader can infer.
 
 \newpage
 \subsection*{Results and their scope}
 \addcontentsline{toc}{subsection}{Results and their scope}
 
-\noindent \textbf{Full two-sided everlasting delivery is not claimed.} Under ordinary
-purifiable endpoints it is incompatible with correctness already for one bit: the
+\noindent\textbf{A limit at delivery.} For purifiable endpoints, correct delivery and
+two-sided everlasting privacy are incompatible even for one bit. The
 dimension-free necessary condition \eqref{eq:O} in \S\,\ref{sec:8} is
 $1\le 2h_2(e)+g_2(2a)+g_4(b)$ for small errors. Here $e$ is the honest delivery error
 and $a,b$ are the respective statistical simulation errors at the two corruptions.
-This concerns a certificate routinely obtained on successful OT, not a certificate
-instead of an output. It also applies to an evaluator for all two-party Boolean
+This applies when a certificate routinely accompanies successful OT delivery. It also applies to an evaluator for all two-party Boolean
 circuits. The result explains which direction the computational hypothesis has to
 serve in the following positive construction.
 
@@ -109,20 +115,45 @@ serve in the following positive construction.
 \end{tabularx}
 \end{center}
 
-The two columns are for \textbf{the same protocol}. Exchange the physical roles before
-the protocol to exchange these columns. This is sequential, static, active security
-with a publicly bounded offline phase. The Bell controller is on one side only. Both
+Both columns refer to the same protocol. Exchanging the physical roles at the
+outset exchanges the two guarantees. This is sequential, static, active security
+with a publicly bounded offline phase. The sender controls the Bell test. Both
 of its laboratories may have sequential memory. The receiving equipment for the
 transfer may even be a single uncharacterized \textbf{joint} instrument. With two
 honest controllers, no hostile preparation or measurement can cause an incorrect
 accepted transfer except with negligible probability.
 
-There is a separate noninteractive, sourceless PKE with everlasting certified deletion
-(\S\,\ref{sec:2}); its game allows a polynomial list nominated at once under one key.
+There is a separate noninteractive, sourceless public-key encryption scheme (PKE) with everlasting certified deletion
+(\S\,\ref{sec:2}). Its game allows a polynomial list nominated at once under one key.
 Section~\ref{sec:9} gives a joint delivery-or-erasure interface, with \textbf{no}
 delivery on a certified erasure. No random oracle, public reference string, private
 trapdoor authority, ideal commitment, ideal OT, quantitative hardness exponent or
 finite-dimensional approximation assumption is used as a real resource.
+
+\medskip
+\noindent\textbf{Who approved the record?}
+In the two-file exchange, if the last packet goes missing, Alice may already
+have released her key on valid deletion evidence. If a receipt later
+appears, a reader also wants to know which commands the two parties
+approved. Section~\ref{sec:bilateral} separates three questions.
+\begin{itemize}
+\item \emph{Public transcript non-malleability.}
+The reader needs an authentic verification
+key of the participant whose endorsement is asserted. Plain decisional LWE applies through the tested
+presentation, including public verification. The protocol needs no
+registration authority or trusted public setup.
+\item \emph{Statistical deletion privacy.}
+At the honest issuer's actual erasure decision, arbitrary normal processing
+is allowed throughout, even after release of the true opening. The comparison
+keeps the probability of that decision.
+\item \emph{Local verification.}
+After completion either party may retain $O(\lambda)$ private bits per
+record to recognize its exact contents after unbounded computation.
+The error depends on record length and the number of presentations.
+\end{itemize}
+These receipts cover directed messages, with one command per direction.
+In Section~\ref{sec:9}, only the verifier checks OT erasure.
+General sourceless active multiparty computation for $k\ge 3$ remains open.
 
 \subsection*{Related work}
 \addcontentsline{toc}{subsection}{Related work}
@@ -141,8 +172,9 @@ timed-storage hypotheses. In particular,
 our assumption on learning with errors (LWE) does not prevent the laboratories
 from communicating; their isolation is a separate hypothesis.
 
-The closest comparison is Batra, Chen, Jain and Zhang~\cite{BCJZ}. They work
-in MiniQCrypt, assuming post-quantum one-way functions. Their finite-dimensional
+Batra, Chen, Jain and Zhang~\cite{BCJZ} give the closest comparison for
+device-independent OT. They assume post-quantum one-way functions in
+MiniQCrypt. Their finite-dimensional
 tensor-product model allows joint operations on polynomial-size registers.
 They use parallel Magic Square devices, tolerate independent honest faults and
 adaptive bidirectional quantum leakage within a budget, and give computational
@@ -156,7 +188,7 @@ Here a single private controller runs the Clauser--Horne--Shimony--Holt
 sending side. The test is sourceless: neither laboratory is promised a state
 of any particular form. The analysis works in arbitrary
 mutually commuting von Neumann algebras, including type~III algebras and
-non-Connes-embeddable finite factors, without finite-dimensional approximation.
+non-Connes-embeddable finite factors, without finite-dimensional or tracial approximation.
 We assume plain decisional LWE at the finite circuit interfaces specified
 below. The same protocol gives \emph{statistical everlasting simulation}
 against a corrupt physical Bob via certified deletion and \emph{computational
@@ -190,7 +222,7 @@ Lo's result for quantum secure computations~\cite{Lo} and the bit commitment
 results of Lo and Chau~\cite{LoChau} and Mayers~\cite{Mayers} illustrate the
 role of local purification. Unruh treats everlasting security~\cite{UnruhEver}
 and quantum universal composability~\cite{UnruhUC}; in particular, Theorem~5 of
-the full version of~\cite{UnruhEver} rules out minimally secure quantum
+the full paper~\cite{UnruhEver} rules out minimally secure quantum
 everlasting OT for QPT protocols restricted to quantum-passively-realizable
 functionalities, while Winkler and Wullschleger~\cite[Theorem~8]{WW14} derive
 conditional-entropy lower bounds for quantitative quantum OT from distributed
@@ -224,6 +256,29 @@ from a two-receiver unclonability game as studied by Ananth, Kaleoglu, Li,
 Liu and Zhandry~\cite{AKLLZ}.
 
 \medskip
+\noindent\textbf{Public verification and evidence of an exchange.}
+Bartusek, Khurana and Poremba~\cite{BKP} use target-collapsing functions
+for publicly verifiable deletion. Bartusek et al.~\cite{BKMPW} give a
+compiler using one-way functions. Kitagawa, Nishimaki and
+Yamakawa~\cite{KNY} use one-time authentication of BB84 states to obtain
+public verification. In our setting the deletion test alone can accept
+exponentially many words for a fixed schedule. A reader must be able to
+identify the exact word approved by the holder and the issuer, even if
+one of them chose its own verification key maliciously. This requirement
+also covers the final signature, which lies outside the signed body.
+
+The evidence one wants to retain matters. In certified deniability,
+\c{C}akan, Goyal and Raizes~\cite{CGR} ask for a simulation without ever
+receiving the deleted signature or proof. Here the public endorsements
+remain available while the erased payload is hidden. Murshid, Sarkar
+and Mandal~\cite{MSM} study public verification and everlasting deletion
+in registered attribute-based encryption. Dey and Safavi-Naini~\cite{DS}
+study hybrid encryption with certified deletion in the preprocessing
+model. Our interactive protocol uses fresh keys exchanged on authenticated
+links and tests an untrusted source. These comparisons supply context
+only. The security arguments below use no result from these preprints.
+
+\medskip
 \noindent\textbf{Classical and quantum ingredients.}
 Kilian~\cite{Kilian} established the role of OT in general secure computation.
 Bartusek, Coladangelo, Khurana and Ma~\cite{BCKM} give simulation-secure
@@ -246,11 +301,9 @@ In particular, \cite[Theorem~3]{PW} already handles a certificate chosen with
 the public extraction seed visible; Section~\ref{sec:2} here presents the
 zero-syndrome specialization (tightening the factor $2^{\ell'+k'+1/2}$ to
 $2^{k'+1/2}$) required by the late-matrix audit of Section~\ref{sec:4} and the
-dual-mode couplings of Section~\ref{sec:9}. These are
-attributions, \textbf{not} theorem dependencies. We give the arguments needed here
-directly. The finite arithmetic checks accompanying this
-manuscript are not proofs of reductions or asymptotic security.
-All proofs of our cryptographic results are self-contained.
+dual-mode couplings of Section~\ref{sec:9}. We give the arguments
+needed here directly. No security proof depends on an unrefereed preprint.
+Section~\ref{sec:checks} describes the scope of the finite calculations.
 
 \subsection*{Interfaces and quantifiers}
 \addcontentsline{toc}{subsection}{Interfaces and quantifiers}
@@ -260,7 +313,7 @@ to the laboratories, including its purification, dimension, independence across
 blocks, or preparation method. It does not mean the honest realization needs no
 quantum systems. An arbitrary joint normal state and arbitrary local instruments are
 allowed. There is no trusted qubit identification. The two observed ports need causal
-isolation. There is one private classical test controller, not a third party mediating
+isolation. Each issuing side uses one private classical test controller. There is no third party mediating
 an ideal OT. This is a physical no-communication condition, \textbf{not} a deduction
 from LWE. In particular a single verifier does not turn a one-box input/output
 experiment into a Bell test.
@@ -336,11 +389,14 @@ two-switch comparison; these can be taken at most $2^{-\lambda}$ each at polynom
 precision. The negligible function convention is eventual domination by every inverse
 power of $\lambda$.
 
-\subsection*{Asymmetric objective used below}
-\addcontentsline{toc}{subsection}{Asymmetric objective used below}
+\subsection*{Asymmetric objective for transfer and two-party computation}
+\addcontentsline{toc}{subsection}{Asymmetric objective for transfer and two-party computation}
 
-The positive two-party objective here is a directional one. For classical-input OT
-write $\mathcal{F}_{\mathrm{OT}}((m_0,m_1),c)=(\varnothing,m_c)$, with abort. In the
+For classical inputs, write the OT functionality with abort as
+\[
+   \mathcal{F}_{\mathrm{OT}}((m_0,m_1),c)=(\varnothing,m_c).
+\]
+The objective in Sections~\ref{sec:5}--\ref{sec:7} is directional. In the
 sender-honest case the goal is statistical simulation against a receiver efficient
 through a classical certification point, with a single classical query to the
 functionality and arbitrary normal observation thereafter. In the receiver-honest case
@@ -441,7 +497,7 @@ comparison under a key revealed to the test with its decryption secret.
 \subsection{A short forcing lemma}
 \label{sec:1.2}
 
-We need a version of the one-step quantum rewinding calculation (Watrous'
+We need a form of the one-step quantum rewinding calculation (Watrous'
 principle~\cite{Watrous}) in which a uniform \textbf{output label} is retained.
 Consider a single coin: the first speaker sends a commitment to a fresh fair bit $r$,
 the second returns a bit $a$, then the first opens, and the coin is $r\oplus a$. Use a
@@ -547,7 +603,7 @@ first stages is at most $\delta_0+S^2/2^L$. This argument is about a classical
 conversation with possibly quantum private states, not about the conditional
 distribution given completion.
 
-Keep that stage real. In stage two force independent uniform target bits by
+Keep that stage real. In stage two force independent uniform bits for $D$ by
 \S\,\ref{sec:1.2} with the fixed-key statistical bound. This changes the joint output
 in norm by at most $O(L_D(\delta_0+S^2/2^L))$. Now feed the actual forcing machine the
 trapdoor distribution of D instead. This costs at most $\delta_D$ in distance by data
@@ -571,9 +627,8 @@ used anywhere, and the remainder of the experiment as tested must be efficient.
 In this experiment we can instead sample an independent uniform target $D$ and reply
 on bit $i$ in stage two by $D_i\oplus \operatorname{Dec}_K(C_i)$ for Alice's
 commitment $C_i$, using the now available secret of K. For every prefix this is
-exactly a fresh fair reply; the current target bit has not been used. A malformed
-message gives the prescribed default or abort. On successful opening the coin is the
-target bit by \S\,\ref{sec:1.1}. Continue also on selective stops according to the
+exactly a fresh fair reply because $D_i$ has not been used. A malformed
+message gives the prescribed default or abort. On successful opening the coin equals $D_i$ by \S\,\ref{sec:1.1}. Continue also on selective stops according to the
 real protocol.
 
 This construction can be run on an externally supplied uniform $D$ without knowing any
@@ -834,7 +889,7 @@ indexed by the \textbf{final} classical path, not an instruction to a laboratory
 Write $U(z,v)=\sum_{i,j}z^iv^j U_{ij}$ for the resulting all-accepted vector column.
 At $(1,1)$ it is physical. Every field used by the holder on a row is still computed
 from the answers labelling that row. When the certificate is produced from zero
-encryptions instead of all $H_{\mathrm{enc}}=n+k'$ target bits, call this the
+encryptions in place of the $H_{\mathrm{enc}}=n+k'$ header bits, call this the
 hidden-header column. Use this auxiliary case only to estimate an efficiently
 comparable scalar; no final observer is run in the computational comparison.
 
@@ -1671,7 +1726,7 @@ an honest party.
 \item
   \textbf{Bind the early records.} Execute one \S\,\ref{sec:1.4}. Alice sends
   individual K commitments to the $\theta_i$ and to a uniform audit tape of 20 bits
-  per slot. She registers the bits of $a_i$ by the K version of \S\,\ref{sec:3.1}. Bob
+  per slot. She registers the bits of $a_i$ using the K procedure of \S\,\ref{sec:3.1}. Bob
   sends D commitments to every bit of the vector of $d_i,p_i$, and then sends a fresh
   uniform tape of the same length. No generation settings have yet been opened.
 \item
@@ -1827,8 +1882,8 @@ for.
   entire remaining transcript up to and through the tables, given the unmatched hash
   as an additional input: the predicate proof is about public entries, the actual
   audit reaction uses these entries, the late choice can be an arbitrary subsequent
-  remote operation, and the affine proof transcripts are already in their public-law
-  version. Taking the matrices early as independent private analytical coins, giving
+  remote operation, and the affine proof transcripts already have their public
+  distribution. Taking the matrices early as independent private analytical coins, giving
   out their values only when due, makes this factorization explicit. In particular Bob
   cannot choose any audit data in response to an unmatched seed. The analysis does
   \textbf{not} send a new instruction to an existing first laboratory. For a target
@@ -1942,11 +1997,11 @@ depending on an unbounded device's answer to a fresh cryptographic challenge.
   \[
     N^{-2}\sum_d\|C_d\psi\|^2\le1/N.
   \]
-  The two output-bit blocks differ from their uniformized versions by opposite halves
+  The two output-bit blocks differ from their uniformized counterparts by opposite halves
   of the signed functional, up to the fixed input sign. This gives half distance at
   most $1/(2\sqrt{N})$. Fixing the other choices and bases first and replacing one at
   a time costs at most $q_T/(2\sqrt{N})$. Other $h_0$ values, real or replaced, then
-  use no unknown target basis. The argument includes inputs and an initially
+  do not use the unknown basis of this transfer. The argument includes inputs and an initially
   correlated reference by conditioning on classical input labels independent of the
   fresh private coins. After \eqref{eq:5} the rest uses no private $d,p$; it is a
   common continuation given the inputs, public transcript and retained extraction
@@ -2252,7 +2307,7 @@ For a different opening at least $m_0/2$ fresh independent fair bits were not
 received, so success is at most $2^{-m_0/2}$. This remains true given all previous
 transcripts since the verifier's coins in unselected entries were independent and
 never used. Allow at most one opening attempt per elementary receipt, with no
-individual error reports. Use this bit-only version throughout the compiler.
+individual error reports. Use this bit-only construction throughout the compiler.
 
 When the verifier is corrupt its pair inputs are available to the simulator of the
 bit-OT interface. Receipts expose no choice, so an honest opening can be supplied for
@@ -3167,7 +3222,9 @@ honest user specifies the command independently of private controller records; t
 delivery choices, if any, are not sent in the clear.
 
 The erasure receipt is the verifier's private acceptance decision, not publicly
-verifiable evidence against a dishonest verifier. A public status bit may be sent.
+verifiable evidence against a dishonest verifier. Section~\ref{sec:bilateral}
+gives a different protocol for publicly endorsing directed transmissions.
+Here a public status bit may be sent.
 With a corrupt verifier the bit means only its report. There is no secret application
 output or choice test in E. Stops in the prefix or E give no application result. In D
 the abort and no-feedback conventions of \S\,\ref{sec:5} apply. In particular there is
@@ -3384,15 +3441,1303 @@ no release of a first laboratory or its record, no later publication of both del
 masks, and no reset of the mode decision is promised. This is precisely the
 distinction from simultaneous everlasting \textbf{delivery} in \eqref{eq:O}.\qed
 
+\section{Bilateral certified deletion}
+\label{sec:bilateral}
+
+The receipt in Section~\ref{sec:9.1} records one verifier's decision about
+an entire batch. We now consider a transaction in which either participant
+may later show a third party what the other approved. A directed
+transmission carries one payload. There may be a second transmission in
+the opposite direction, with its own command. The parties use one common
+record for the transaction.
+
+Two facts determine the construction. First, the evidence must arrive
+before the issuer reveals the settings, but the record must remain
+checkable after it reveals them. We commit to the whole opening and
+prove privacy with that opening included. Second, one can sign a record
+without fixing the other party's signature on it. Each party therefore
+checks the other's signing material under a matrix of its own choice.
+
+\subsection{Transactions, decisions and receipts}
+\label{sec:transaction}
+
+The controllers are Alice and Bob, indexed by $0$ and $1$. Fix
+$\lambda\ge 2$, identities, roles, a session label, the list of directed
+transmissions (at most one per direction) and public bit lengths. A list
+of strings in one direction can be concatenated with its public layout.
+Lengths and the number of uses are polynomially bounded. Each honest
+controller uses fresh keys and a unique local identifier for each
+transaction. As in Section~\ref{sec:5.1}, the classical links are timed,
+authenticated and dephased. Here the classical conversation can be
+observed publicly. The quantum link may be hostile. A missing, repeated,
+out-of-order or malformed packet stops the honest process. Each signature
+slot is used at most once, even if the session fails.
+
+An honest issuer encrypts a classical message. Its ciphertext consists of a
+quantum transmission and classical fields including a commitment to the
+decryption key. The holder may stop or issue one of two public commands.
+\begin{itemize}
+\item \textsc{Read} requests the key for ordinary decryption.
+\item \textsc{Erase} supplies signed deletion evidence before key release
+and yields no message output.
+\end{itemize}
+The honest issuer releases the same key on either successful branch. On
+\textsc{Erase} it checks the evidence first. We call its decision to
+open after this check the \emph{release decision}. A full \emph{receipt}
+contains the evidence, both parties' earlier authorizations and both
+final endorsements. Privacy starts at the release decision, even if
+the last signature never comes back. Approval means issuance of an
+endorsement. It does not imply delivery of the last packet.
+
+The public verifier checks every classical field, including the commands,
+generation settings, committed key openings and exact agreement at the
+check positions. It never needs the first laboratory's private data word.
+The transcript identifies the quantum transmission by its labeled slots.
+It makes no assertion that an unknown state has a particular classical
+description.
+
+\subsection{Physical and computational interfaces}
+\label{sec:bil-model}
+
+Use the isolation of Sections~\ref{sec:2.2} and~\ref{sec:4.2}.
+In particular we allow mutually commuting von Neumann algebras for separated sites, arbitrary
+joint normal states, and causal local instruments (normal completely positive
+outcome maps in the Heisenberg picture, with unital sum). Isolation is for all
+choices and histories. Nonselective operations fix the untouched algebra
+including matrix amplifications, with compatible causal realizations. A
+release to another site preserves the whole first-site functional on the
+extension. Each first site stays private. Each fresh pair of ports has no
+input from other ports or later protocol steps, though arbitrarily entangled
+preparation is allowed. Each pair consists of the two issuing laboratories. The
+designated outgoing releases go to a distinct receiving port, which may
+have one joint instrument for the entire transmission. After receipt, an honest receiving port is closed to extra input and
+can send only its prescribed reply to its own controller. Both issuing laboratories may retain sequential memory. The controller's private first
+records and unused device workspaces never enter the public record. The measurement prescription imposes no restriction on a
+corrupt holder. The statistical statement covers type~III algebras and
+non-Connes-embeddable finite factors. No finite-dimensional or tracial
+approximation is required.
+
+For positive subnormalized functionals use $\|\phi-\psi\|/2$, including
+classical labels by direct sum. A subunital positive adjoint maps the
+self-adjoint unit ball into itself. Thus a common normal continuation,
+including selection of recorded events without renormalization, contracts
+distance. A signed test is a self-adjoint contraction. For states of
+unequal mass a $[0,1]$ test can differ by up to \emph{twice} the stated half
+norm. We always bound the half norm itself.
+
+Among the bilateral guarantees, only public integrity requires a
+computational restriction. All
+dependence on a fresh LWE instance through the tested presentations and the
+efficient collision checks must be implementable by polynomial-size
+nonuniform quantum circuits on finite wires with arbitrary polynomial-qubit
+advice independent of that instance. Prior preparations are unrestricted.
+As in the finite-interface argument in the introduction, the
+quadratic-form bound for the averaged binary effect holds in operator
+norm and survives multiplicity. This uses only the matrix units on the
+wires. It does not allow an unbounded device to process a fresh public
+challenge for a presenter.
+
+We arrange the quantum transmissions and closing of the honest receiving
+ports before fresh authentication matrices. A fixed \textsc{Erase} request to the
+honest apparatus can be presampled for the integrity reduction, since it
+depends only on the earlier schedule. Its unobserved result on other paths
+has nonselective action fixing the exterior. \textsc{Read} measurement is local with
+no subsequent public feedback. The statistical statements do not use this
+computational scheduling argument.
+
+\subsection{Security experiments and result}
+\label{sec:games}
+
+Allow one statically corrupt controller or an exterior observer when
+both are honest. A corrupt party controls its endpoint and may retain
+all auxiliary systems and transcript copies. Honest controllers use
+fresh independent coins and private storage with secure disposal.
+Compare two nominated message lists under one prior, retaining both
+nominations as classical labels with arbitrary quantum side information.
+Honest commands and external information are supplied identically on both
+sides. This excludes a caller signaling a secret through its command.
+The honest code makes no other use of marked messages.
+
+\paragraph{Privacy experiment.}
+Mark a fixed set of $h$ honestly issued transmissions. Keep the substate
+on which no marked key was sent for \textsc{Read}. Include stops, failed
+checks, all public fields, actual \textsc{Erase} disclosures, commands
+and residual adversary and reference systems. The experiment may end
+immediately before an opening, even one requested for \textsc{Read}.
+One may select further recorded events, such as completion of all receipts,
+without renormalizing.
+
+Keep all remote outputs, including those of other fresh transactions.
+For instance the holder may try, as issuer, to make another transmission
+decrypt to a function of the erased challenge. A test of this relation
+may use both nominations and genuine new authorizations. No independence
+of the two public records is assumed.
+
+\paragraph{Public integrity experiment.}
+A participant's \emph{root} is its fresh verification key together
+with its identity, role, identifier and parameters
+(Section~\ref{sec:framing}). Fix the authentic root for the claimed
+endorsement. The presenter may supply the peer's key and all other
+context. List the exact strings signed by each honest controller in time
+order by root and stage. Allow adaptive presentations during interruptions,
+after other presentations or after all openings. Any of the following wins.
+\begin{itemize}
+\item An unissued endorsement verifies in an honest slot. This includes a new
+signature on an already signed string.
+\item A verifying receipt has a body the controller did not approve, two
+distinct verifying receipts are exhibited under the same honest root, or
+a changed copy of a locally completed receipt passes public verification.
+This includes replacement of a dishonest participant's \emph{own} final
+signature.
+\item Two distinct openings are exhibited for one key commitment, or two
+distinct payload witnesses are exhibited for the same classical ciphertext,
+under the matrices fixed by the honest controller. This binding test is
+available even before the last signature.
+\end{itemize}
+Thus the experiment covers splicing, changes of role, session or peer,
+and substitutions of any command, ciphertext, evidence, opening or coins.
+An exact replay has the same identifier. A consumer requiring at-most-once
+execution must keep a set of spent identifiers.
+
+\paragraph{Local experiment.}
+After completing a record an honest controller retains a short private
+summary. The presenter may perform unbounded computation and observe
+the decisions on at most $Q$ adaptive presentations of length at most
+$N_{\rm rec}$, the public bound on record length. A win is acceptance
+of a string different from the completed one. Incomplete transactions
+have no locally acceptable record.
+
+\begin{theorem}[bilateral deletion and exact receipt integrity]
+Under the stated isolation and channel conditions the protocol of
+Section~\ref{sec:receipts} has the following guarantees.
+\begin{enumerate}
+\item For $H$ honest roots, $c=3$ slots per root and at most $Q$ candidate
+signatures per position, the public win probability is at most
+\eqref{eq:bil-public}. For polynomial caps this bound is negligible under plain
+decisional LWE at the
+finite interface of Section~\ref{sec:bil-model} through the tested
+presentation. The reader needs an authentic verification key for the
+asserted endorsement, with no registration authority or trusted public
+setup.
+\item For arbitrary normal processing throughout, the half predual distance
+in the privacy experiment is at most
+\begin{equation}
+  \epsilon_{\rm priv}
+    = 2\sum_{j=1}^h(2\delta+\eta_{n_j}),\qquad
+      \delta=2^{-\lambda-1}.
+  \tag{B1}\label{eq:bil-privacy}
+\end{equation}
+Here $n_j$ is the number of slots for direction $j$ and
+$\eta_n$ is given by \eqref{eq:bil-eta}. Running the honest algorithms on
+zeros gives one straight-line simulation on the specified branches.
+\item The local win probability is at most $Q N_{\rm rec}2^{-\lambda}$
+with $O(\lambda)$ private bits per completed record, without a
+computational assumption.
+\end{enumerate}
+Honest parties with the specified equipment complete with overwhelming
+probability. With honest controllers and arbitrary equipment, an incorrect
+\textsc{Read} output has probability at most $2^{-\lambda}$ per direction.
+Sabotage may prevent completion.
+\end{theorem}
+
+Section~\ref{sec:statistical} proves the privacy estimate.
+Section~\ref{sec:integrity} proves the two integrity statements and
+correctness. In particular, the comparison for a publicly \emph{presented}
+receipt in Section~\ref{sec:peer} accounts separately for a presentation
+that does not correspond to an actual erasure.
+
+\section{A protocol for signed deletion receipts}
+\label{sec:receipts}
+
+In Section~\ref{sec:2} the extraction seed is public when the holder
+chooses its evidence. Here the issuer uses a secret matrix before that
+choice and commits to it in the ciphertext. The opening must agree with
+the earlier fields even after a selective stop. We first give the two
+digest calculations that make this possible. All notation for the
+bilateral protocol is local to Sections~\ref{sec:bilateral}--\ref{sec:integrity}.
+
+\subsection{Matrix digests and key commitments}
+\label{sec:digests}
+
+All additions on binary data are XOR. In matrix digests only, arithmetic
+inside the matrix product is modulo $q$. Write the parameters of
+Section~\ref{sec:1.1} in column form, with $m_0$ samples and $b$ bits
+per residue,
+\[
+ \begin{gathered}
+ q=2^{\lceil\log_2(\lambda^5)\rceil},\qquad b=\log_2 q,\qquad
+ m_0=(\lambda+1)b+2\lambda,\\
+ \ell=\lambda b,\qquad u=m_0-\ell .
+ \end{gathered}
+\]
+The same decisional LWE assumption uses a uniform $A\in\mathbb{Z}_q^{\lambda\times m_0}$,
+the comparison being between $(A,A^\top s+e)$ and $(A,v)$ for independent
+uniform $s\in\mathbb{Z}_q^\lambda,v\in\mathbb{Z}_q^{m_0}$ and independent
+integer errors of weights proportional to $\exp(-\pi j^2/\lambda^2)$.
+Write $\epsilon_{\rm LWE}$ for the maximum binary advantage at the size
+including the indicated reductions. It is negligible at every polynomial
+size. The bilateral protocol opens no LWE ciphertext.
+
+Define $f_A(x)$ on $m_0$ bits to be the canonical $\ell$-bit serialization
+of $Ax$. For $G_A(x)$ on arbitrary strings, left-pad
+$x\,0\,1^{|x|}$ by the least number of zeros making its length a multiple
+of $u$. Start at $\ell$ zeros and update by applying $f_A$ to the current
+state followed by the next $u$ bits. Return the final state. If distinct
+inputs have the same digest, trace the last transitions backwards while
+the block inputs agree. Either a compression collision occurs, or one
+padded word is a suffix of the other. The run of trailing ones determines
+the original length, so the latter implies equality. This gives an
+efficient reduction even across lengths.
+
+\paragraph{Collision bound.} For uniform $A$, the probability of producing a
+collision is at most
+\begin{equation}
+ \kappa=\min\left\{1,\frac{\epsilon_{\rm LWE}+
+  2m_0 e^{-\pi\lambda^2}/(1-e^{-2\pi})}
+ {1-(2m_0\lambda^2+1)/q}\right\}.
+  \tag{B2}\label{eq:bil-collision}
+\end{equation}
+Use $\kappa=1$ when the denominator is nonpositive. Indeed, give the
+algorithm just the matrix, keeping the challenge column aside. A
+compression collision yields a nonzero difference $z$ with entries in
+$\{-1,0,1\}$ and $Az=0$. Test whether its pairing with the column is within
+circular distance $m_0\lambda^2$ of zero, rejecting if there is no
+collision. In the LWE case the test passes on a collision unless an error
+exceeds $\lambda^2$ in absolute value. Bounding the normalizer below by
+one and summing the geometric majorant for the two tails gives the
+numerator's second term. In the uniform case a nonzero coordinate of $z$
+is a unit, giving exactly the stated interval fraction when the denominator
+is positive. Subtraction proves \eqref{eq:bil-collision}. The denominator tends to one. One
+can collect polynomially many potential violations and use the first
+collision for this matrix, with the collection cost in the circuit size.
+
+Each controller $i$ contributes its own independent uniform matrix $A_i$
+when honest. After both are fixed put
+\[
+       g(x)=(G_{A_0}(x),G_{A_1}(x)).
+\]
+Even if one matrix is arbitrary, a collision of the pair includes a
+collision under the honest matrix. Privacy below will hold for \emph{every}
+fixed choice of both matrices.
+
+\paragraph{Hiding calculation.} Let $x$ be a fresh uniform $d$-bit string,
+$g_0(x)$ any $a$-bit function, $U$ a fresh fair $t\times d$ binary matrix.
+The distance between $(g_0(x),U,Ux)$ and the same first two fields followed
+by independent uniform bits is at most
+\begin{equation}
+                   \tfrac12\sqrt{2^{a+t-d}}.
+  \tag{B3}\label{eq:bil-hiding}
+\end{equation}
+On a fiber of size $s>0$ the expected squared Euclidean deviation of the
+output law from uniform is $(1-2^{-t})/s$. This follows by expanding the
+collision probability and using $\Pr[Ux=Ux']=2^{-t}$ for distinct inputs.
+Cauchy--Schwarz over the output letters, then over the fiber masses $s/2^d$,
+gives \eqref{eq:bil-hiding}. Arbitrary side information fixed before sampling $x,U$ can be
+retained, by applying the calculation for each classical branch and
+multiplying its positive functional by the classical probabilities.
+
+To commit to a $t$-bit classical key $K$, choose $z$ uniform of length
+$D=2\ell+t+2\lambda$ and a fair independent $t\times D$ matrix $V$. Send
+\begin{equation}
+            {\cal C}(K)=(g(z),V,K+Vz).
+  \tag{B4}\label{eq:bil-commit}
+\end{equation}
+Open by $(K,z)$, checking lengths and both equations. Two distinct openings
+entail distinct $z$ and a collision under either contributing matrix.
+By \eqref{eq:bil-hiding}, replacing the last field by a fresh uniform string costs at most
+$\delta$, retaining $K$. There is a precise way to carry the opening
+through this replacement. Given $K$ and the public fields, sample $z$
+uniformly from the full consistent fiber, with a fixed default on an empty
+fiber. Keep this same conditional kernel on both sides, invoking it only
+at disclosure. The real joint law is unchanged and the comparison costs
+only $\delta$, including any later verification failure. This kernel is
+for a distance calculation. Neither the protocol nor its simulator has
+to invert a digest.
+
+\subsection{Framing and one-time signatures}
+\label{sec:framing}
+
+All objects below have unambiguous fixed-width fields at the selected
+parameters. Use distinct stage and role codes, ordered tuples with the count
+and bit length of each variable field, and canonical big-endian integers,
+binary matrices in row order, and group and slot order fixed at initiation.
+For example one may use $1^j0$ for every nonnegative length $j$ and
+the exact stated field bits after its length. Reject extensions, aliases
+and superfluous fields. The public protocol fixes the code tables and field order. Include identities, local identifiers, application context,
+directions and public sizes in the header. Flags, receipt data, and any
+public schedule or readiness fields are included as well. Fixed padding is
+determined by the record. There is no unsigned optional attachment.
+
+A controller's \textbf{root} consists of its identity, instance identifier, role,
+parameters, $A_i$, and a primary array. For each of three distinct slots
+(header, response, final), each $j=1,\ldots,\ell$ and each $b'\in\{0,1\}$
+draw independently
+\[
+       w_{i,\mathrm{slot},j,b'}\ \leftarrow\
+                       \{0,1\}^{2\ell+2\lambda}.
+\]
+The primary array contains $G_{A_i}(w)$ in these positions. Exchange roots
+on the authenticated link. Each side then sends, for exactly the same
+array, the secondary values $G_{A_{1-i}}(w)$. Freeze both arrays before
+using a slot. Both roots and all secondary values are part of the
+transaction. To sign a string $S$ compute
+$G_{A_i}(\operatorname{encode}(i,\mathrm{slot},S))$ and send the ordered
+list of the $\ell$ secrets selected by the digest bits. Verification
+checks both digests of every secret in the indicated positions. Never
+answer twice for a slot. This is Lamport's selective disclosure principle
+for one-time signatures~\cite{Lamport}, with two digest checks for each
+disclosed entry. Section~\ref{sec:integrity} proves security even when
+the peer chooses its matrix maliciously.
+
+A party learning the other's root authentically can retain it, or a reader
+can verify relative to such a root. There is no inference of an identity
+from a self-declared new key. As specified in Section~\ref{sec:stages}, the parties complete
+the physical preparation before exchanging roots.
+
+\subsection{Ciphertext and decryption}
+\label{sec:ciphertext}
+
+For a direction with payload length $p$, set
+\[
+        d=p+2\ell+3\lambda,\qquad n=2^{16}(d+\lambda),\qquad
+        \omega=(2+\sqrt2)/4,\qquad w_*=\omega-2^{-16}.
+\]
+For each of $n$ slots the issuer privately draws, independently, a fair
+test/generation flag and a fair bit $x$. The first laboratory gets only
+$x$ and answers $a$. On test, the second gets an independent fair $y$ and
+answers $b'$ for the CHSH check $a+b'=xy$. On generation it gets a release
+instruction and supplies a system for the holder. Neither laboratory gets
+future questions, the other record, the message or feedback. The first
+never gets the current flag. Use a fixed deadline and default bits for
+device answers. Require at least $n/4$ tests, win fraction at least $w_*$
+and at least $n/8$ generations at each setting. The algebraic score cutoff
+can be compared exactly by sign tests and squaring. A failed preparation
+stops. On passage send the flags and labeled releases, with no tally.
+Even the full second-side information can be given to the adversary.
+Finish reception and isolate each honest receiving port from further
+outside input, before exchanging the roots. Any adversarial preparation
+with legal framing in the other direction is allowed.
+
+Use length-$n$ words padded by zeros. Let $\theta$ be the generation
+settings, $r$ the answers on setting-zero generations and $a^{(1)}$ the answers
+on setting-one generations, with zeros elsewhere in each word. After the root exchanges the
+issuer draws independent uniform
+\[
+       L\in\mathbb{F}_2^{d\times n},\qquad B\in\mathbb{F}_2^d,\qquad
+       U\in\mathbb{F}_2^{p\times d}.
+\]
+Let $P$ project onto the first $\lambda$ coordinates. Form
+\begin{equation}
+ \begin{aligned}
+       X &= B+Lr,\qquad K=(\theta,a^{(1)},L,B),\\
+       C &= \big(g(X),PX,U,M+UX,{\cal C}(K)\big).
+ \end{aligned}
+  \tag{B5}\label{eq:bil-ciphertext}
+\end{equation}
+Here $M$ is the payload and \eqref{eq:bil-commit} uses fresh coins with
+$t=2n+dn+d$. Send $C$. This fixes the entire ciphertext before the
+command. In particular $L$ has already been used and committed. The
+extra bits $PX$ are included in the entropy cost. No later randomness
+is needed for decryption.
+
+Given a key opening and the stored systems, ordinary \textsc{Read} decryption asks
+the isolated apparatus for its word at the generation settings $\theta$.
+Give the apparatus only the schedule and settings. Let $r'$ be the padded
+setting-zero part of its reply. Form $X'=B+Lr'$ and verify $g(X')$ and
+$PX'$ against \eqref{eq:bil-ciphertext}. Output the fourth field plus $UX'$ only on success.
+There is no public decryption report. For a classical payload opening,
+a witness $X'$ must pass those same checks and gives just that message.
+Thus $X$ is the encoded secret under the quantum mask. It is never sent
+as a separate key or record.
+
+\subsection{Endorsements and key release}
+\label{sec:stages}
+
+Use the same ordered stages in both directions. The order so far is
+preparation and receipt of the systems, roots, secondary arrays, then
+classical ciphertexts. Within any stage take
+controller 0 first when both have a packet. A later sender may inspect
+earlier packets. No simultaneity assumption is needed.
+
+\begin{enumerate}
+\item Assemble $T_0$ from the complete public header, both root and secondary
+   exchanges, schedules and all the classical ciphertexts. Check syntax,
+   public counts available now and local agreement with the exact record.
+   In particular require at least $n/4$ tests and at least $n/4$
+   generations per transmission, then check the two separate generation
+   counts when $\theta$ is opened.
+   Both sign $T_0$ in the header slot. Require both signatures. Write $T_0^+$
+   for $T_0$ with these ordered signatures.
+\item For each direction the holder signs $(T_0^+,\mathrm{direction},D)$ in
+   its response slot. For \textsc{Read} the field $D$ is the command with no word.
+   For \textsc{Erase} the honest holder requests setting one on \textbf{all} generations,
+   returning the resulting word $\pi$ in $D$ with zeros on tests. An
+   honest issuer has disclosed neither settings nor key. All
+   signed responses are due before openings. Require exact syntax and
+   signatures. A holder has at most one response slot to use.
+\item For \textsc{Erase} an honest issuer requires, on its own outgoing transmission,
+   \begin{equation}
+                \pi_j=a_j\quad\text{on every generation with }x_j=1 .
+  \tag{B6}\label{eq:bil-agree}
+\end{equation}
+   A failed check stops with no opening by that issuer. For \textsc{Read} there is
+   no such check. Each issuer still participating sends the \emph{actual} $(K,z)$
+   opening of \eqref{eq:bil-commit} in order. No secret is sent on a failed outgoing check
+   even if a peer has already opened. No second command is possible.
+   In either mode check \eqref{eq:bil-commit}, padding of $\theta,a^{(1)}$, both generation
+   counts and all public formats. On \textsc{Erase} also check that $a^{(1)}$ is
+   exactly the restriction of $\pi$ to the setting-one generations,
+   padded elsewhere. A stop after a first opening cannot annul it.
+\item Let $T$ be the whole $T_0^+$, the ordered responses \textbf{with} their
+   signatures, and the complete ordered openings. Each party verifies the
+   complete record and checks exact equality to what it sent and received.
+   If successful it signs $T$ in the final slot. The final record
+   $R=(T,\sigma_0,\sigma_1)$ has the two ordered final signatures.
+   A party checks a received final signature before treating $R$ as
+   completed. Private \textsc{Read} decryption can take place after the public
+   exchange, with no further public use of its result. A holder with an
+   opening already has the power to decrypt, regardless of later stops.
+\end{enumerate}
+
+Public verification parses this exact record, checks the supplied authentic
+root in its slot, verifies all the above public conditions and signatures
+from scratch, and reports the commands by direction. Only an \textsc{Erase} entry
+is a deletion receipt. It does not attest to a private CHSH score of a
+dishonest issuer. The honest issuer locally enforces the score before it
+sends the systems. An honest holder issues \textsc{Erase} evidence only for its
+own pinned header and signs the final body only after all public checks.
+The full record carries every classical decryption field and the genuine
+commitment coins. In particular, storing a pristine honest ciphertext and
+getting the \textsc{Erase} opening \emph{without} having to give \eqref{eq:bil-agree} would permit the
+same decryption as \textsc{Read}.
+
+\paragraph{Why sign the whole word?}
+For fixed settings and first answers, let $m$ be the number of
+setting-zero generations. Equality \eqref{eq:bil-agree} and the padding rule admit
+exactly $2^m$ raw words. On passage $m\ge n/8$. A private status bit
+does not identify which one the holder sent. The holder signs its exact
+response and both parties sign the body containing that response.
+
+\section{Statistical privacy under exact agreement}
+\label{sec:statistical}
+
+Section~\ref{sec:4} allowed a small disagreement rate, which
+Section~\ref{sec:5.4} controlled by sampling.
+Here the issuer checks every setting-one generation. We use an affine
+filter to bound the entire remote state when a joint quantum instrument
+chooses the evidence. A bound for each fixed transcript alone would not
+justify this choice.
+
+Take a single honest preparation. Temporarily force the public pass
+indication. Before any first information except flags is given, let a
+remote strategy produce a classical padded word $\pi$, with arbitrary
+residual memory. It may use the entire second record, the releases,
+spectators and independent data. Stops may be completed with defaults
+and rejected. Restrict to passage, \eqref{eq:bil-agree}, and any early remote restrictions.
+Now reveal the settings. A fresh independent fair $d\times n$ matrix
+$L$ and the word $Lr$ are given out. We will bound the half distance
+for replacing $Lr$ by independent uniform bits, keeping $L$, the word
+$\pi$, settings and remote memory. In this lemma the seed is independent
+until the word is fixed. Section~\ref{sec:defer} proves why it can be used for \eqref{eq:bil-ciphertext}.
+
+\subsection{Common paths and positive forms}
+\label{sec:paths}
+
+At fixed flags and second questions, write $F_g$ for the second effects
+of a complete second record $g$ including any one-child release steps.
+The first effects $E_h$ for an answer history $h$ at given questions form
+a causal tree. The sum over children for any next question is the parent.
+The second effects have this property too. Pairings of separated local
+paths use the joint functional on $E_h F_g$.
+
+Here are details justifying the representation, including the changes
+of paths used below. A unital completely positive map $\Psi$ fixing the
+remote algebra has zero Schwarz defect on remote elements and their
+adjoints. For example the matrix of defects
+$\Psi(X_i^*X_j)-\Psi(X_i)^*\Psi(X_j)$ is positive by applying complete
+positivity to a Gram matrix augmented by $I$ and taking its Schur
+complement. A zero diagonal block forces its off-diagonal blocks to
+vanish by testing on two vectors with variable scalar multiples. Put
+the outcome algebras in direct sum and the remote algebra on the diagonal.
+Taking an element supported in one summand proves the remote bimodule
+identity for each outcome. Iteration gives the path pairing.
+
+Each tree admits a simultaneous dilation to nested projections in a
+local matrix amplification. Here is a construction. Let $V$ be the
+current embedding, $P_h$ a parent projection with $V^*P_h V=E_h$.
+For a chosen next question the child effects $E_i\le E_h$ give positive
+contractions on the support of $E_h$ by the forms
+\[
+       \langle E_h^{1/2}\xi,T_i E_h^{1/2}\eta\rangle
+                     =\langle\xi,E_i\eta\rangle .
+\]
+The bound and extension follow from positive-form Cauchy--Schwarz.
+The $T_i$ sum to the support unit. They lie in the local von Neumann
+algebra, for example by the strong limit of
+$(E_h+\varepsilon I)^{-1/2}E_i(E_h+\varepsilon I)^{-1/2}$ on the
+support (sandwich $T_i$ by the converging support contractions).
+Transport by the partial isometry of $P_hV$ and fill the unused portion
+of the parent with a default outcome. This gives a POVM in the corner.
+Its square-root column $W$ is isometric there. On the sum of its domain
+and range spaces the block matrix
+\[
+          \begin{pmatrix}0&W^*\\ W&I-WW^*\end{pmatrix}
+\]
+is unitary by multiplication. Conjugating the output coordinate
+projections, assigning the spare summand to one outcome, gives the
+children. Use a fresh finite ancillary coordinate and extend all earlier
+projections by identities. Alternatives use the same initial embedding,
+with their own unitary completions. The construction can be iterated over
+the finite tree. The two local amplifications commute. It implies no
+commutation of alternatives in the same laboratory.
+
+For a fixed $g$ the unrestricted positive functional on the amplified
+first algebra is
+\[
+                   \rho_g(T)=\phi((V^*TV)F_g)
+\]
+with the first embedding understood. Remote outcomes split this functional
+into positive $\rho_{g,\pi}$ summing to $\rho_g$ after completing stops.
+Indeed the extension preserves the first functional and a remote outcome
+effect commutes with the first algebra there. Apply the outcome to the
+whole extension with $T$ left in place. Further remote tests of norm at
+most one give forms between $-\rho_{g,\pi}$ and $\rho_{g,\pi}$. This
+construction works also for modified first paths. Equivalently, equality
+of first functionals identifies the cyclic vectors $A\xi\mapsto A'\xi'$
+isometrically by their Gram matrices. It intertwines first operators,
+so a whole remote effect pulls back to a commuting compression. There is
+no product of individually compressed effects. The unrestricted masses
+$\rho_g(I)$ sum to one. We can fix flags, second questions and remote
+outcomes before averaging first settings in a bound that discards first
+restrictions, since the prior has no first-setting dependence. If the
+outcome has additional classical fields, keep them as part of the
+outcome index and use just its word component in the insertions below.
+
+Below a column of paths $D_h$ has squared norm given by summing
+$\rho_{g,\pi}(D_h^*D_h)$ with the indicated question weights and labels.
+This is Hilbert space notation for the positive-form inner products
+$\rho_{g,\pi}(D_h^*D'_h)$, modulo null vectors, in orthogonal direct
+sum. It keeps mixed products within one row. A signed continuation
+bounded by the positive functional in both orders acts as a contraction
+on this Hilbert space. Indeed its Hermitian form on $A^*B$ has diagonal
+absolute value at most $\rho_{g,\pi}(A^*A)$, so it factors through the
+null space and has norm at most one by polarization and the Hermitian
+quadratic-form bound. Thus changing columns of norm at most one by
+at most $e$ costs at most $(2+e)e$ in full output norm by changing
+the two arguments separately. This proof needs no trace on the
+laboratories.
+
+\subsection{One-slot inequalities}
+\label{sec:slots}
+
+In a first parent corner use its unit $I$. Let $A_0,A_1$ be the reflections
+of the answer projections $P_b^x=(I+(-1)^b A_x)/2$. Put
+\[
+   C_*=(A_0A_1+A_1A_0)/2,\qquad D=C_*^2,\qquad F(z)=I-D+zD.
+\]
+The anticommutator commutes with both reflections and is a self-adjoint
+contraction. In particular
+\begin{equation}
+ F(z)^*F(z)=I+(|z|^2-1)D-|1-z|^2D(I-D)
+                         \le I+(|z|^2-1)D.
+  \tag{B7}\label{eq:bil-filter}
+\end{equation}
+We will use this affine filter at three different radii. It preserves the
+actual path at $z=1$.
+
+For second test reflections $B_0,B_1$ in the corresponding second corner
+put $S=A_0(B_0+B_1)+A_1(B_0-B_1)$. For fair test questions the win effect
+is $I/2+S/8$. Multiplication gives
+$S^2=4I-[A_0,A_1][B_0,B_1]$. For $J=[A_0,A_1]$ and $K'=[B_0,B_1]$,
+$J^*J=4(I-D)$, $K'^*K'\le4I$, and $J^*K'=-JK'$ is self-adjoint.
+Using $(J-K')^*(J-K')\ge0$ yields $S^2\le8I-2D$. Then
+$(S-\sqrt8 I)^2\ge0$ gives
+\begin{equation}
+              I/2+S/8\ \le\ \omega I-D/(8\sqrt8)
+                                    \le \omega I-D/24 .
+  \tag{B8}\label{eq:bil-chsh}
+\end{equation}
+The corner used for a generation has the same first alternatives as for
+a test because the first question does not contain the flag.
+
+For a fixed data answer $b$ on setting zero, let
+$Q(v)=P^1_{\pi_j}+vP^1_{1-\pi_j}$. When $|v|=1/2$,
+\[
+ P_b^0 Q(v)Q(v)^* P_b^0
+             =P_b^0(5I/8+3Y/8),\qquad Y=(-1)^{b+\pi_j} C_* .
+\]
+This uses $P_b^0 A_1P_b^0=(-1)^b C_*P_b^0$.
+At $|z|^2=7/8$ the cost in squared operator norm satisfies
+\begin{equation}
+                \|P_b^0 F(z)Q(v)\|^2\le 7/8 .
+  \tag{B9}\label{eq:bil-contraction}
+\end{equation}
+To see it use the product with its adjoint, \eqref{eq:bil-filter}, and $Y^2=D$. The
+complement of $(I-D/8)(5I/8+3Y/8)$ is
+$D/8+(I-D/8)3(I-Y)/8$. This dominates
+$D/8+21(I-Y)/64\ge I/8$ since $(I-Y)^2\ge0$.
+All products in this last comparison are of commuting functions of
+$Y$. Nothing requires $P_b^0$ to commute with $Q(v)$.
+
+\subsection{Amplification along the actual history}
+\label{sec:amplify}
+
+Immediately before the first laboratory's answer projection on a
+generation, insert $F(z)Q(v)$ for $x=0$ and $F(z)$ for $x=1$.
+Use the corner of that path's prefix. Within a row the earliest
+projection times insertion is rightmost. The analysis uses the eventual word $\pi$. There is no message to the first apparatus. Let the
+column over the permitted leaves be
+\[
+   W(z,v)=\sum_{i,j=0}^n z^i v^j W_{ij},\qquad
+   W_*=\sum_{i\le n/64,\ j\le n/4096}W_{ij}.
+\]
+Explicitly a row is the product
+$P_{a_n}^{x_n}I_n(z,v)\cdots P_{a_1}^{x_1}I_1(z,v)$ in its successive
+corners, where $I_j$ denotes the insertion ($I$ on tests). Use its
+positive-form class with the square root of its question probability.
+At $(1,1)$ the nested products give the physical column. We bound its
+difference from $W_*$ in two stages.
+
+\paragraph{Spectral degree.} First set $v=1$. The insertion loses all dependence
+on $\pi$. Drop remote restrictions, sum remote outcomes, and keep the
+test score requirement. Give each test the nonnegative squared-norm weight
+\[
+      1+s(1_{\rm win}-w_*)+s^2,\qquad s=2^{-12}.
+\]
+It dominates $\exp(s(1_{\rm win}-w_*))$, by the exponential series
+for arguments of absolute value at most $s$ (the absolute remainder
+after the linear term is at most the square). The product on passage
+is at least one. At $|z|^2=1+s/24$, a generation summed over its answers
+costs at most $I+sD/24$. On a test, \eqref{eq:bil-chsh} subtracts $sD/24$ from
+$(1+s(\omega-w_*+s))I$. Since the flags are fair, the mean step
+bound is $[1+s(\omega-w_*+s)/2]I$.
+
+Precisely, bound the suffix sum of path squares in each pair of parent
+corners by the scalar suffix bound times the parent unit. Sandwich it
+by the immediate projections and insertions, then sum the children
+and fresh questions with the indicated weights. This proves the next
+suffix bound by the one-step calculation. With empty suffix the scalar
+is one. The first and second trees can be used together here since the
+remote outcomes have been summed out. Thus the bound for the full
+squared norm is $[1+s(\omega-w_*+s)/2]^n$. Parseval on the circle
+(just orthogonality of powers) and Cauchy--Schwarz give
+\begin{equation}
+   \begin{aligned}
+   \left\|\sum_{i>n/64}\sum_j W_{ij}\right\|
+       &\le\sqrt{n+1}\,e^{-n\beta/2},\\
+   \beta&=\tfrac1{64}\log(1+s/24)
+               -\log(1+s(\omega-w_*+s)/2)>0.
+   \end{aligned}
+  \tag{B10}\label{eq:bil-spectral}
+\end{equation}
+Use $\log(1+x)\ge x/(1+x)$ and $\log(1+x)\le x$, since
+$1/[64(24+s)]>(2^{-16}+s)/2$. The high $i$ terms have been
+summed over \textbf{all} $j$ at one. At another radius $Q(v)$ still
+depends on the remote outcome. The outcome cannot then be summed away.
+Even the two coefficients $I$ and $-I$ sum to zero while their squared
+norms sum to two. This is why a second estimate precedes restriction
+to a fixed data word.
+
+\paragraph{Disagreement degree.} Now take $|z|=1, |v|^2=3/2$. Fix the flags,
+second path, and early outcome as in Section~\ref{sec:paths}. Drop the score and
+counts, and weight each disagreement at $x=1$ on generations by $1/2$
+in squared norm. These weights equal one on \eqref{eq:bil-agree}. Write
+$P'=P^1_{1-\pi_j}$ in the current corner. Summing actual answers for
+$x=0$ costs at most $I+P'/2$ by \eqref{eq:bil-filter}. For $x=1$ it costs at most
+$I-P'/2$ since the filter commutes with $P'$. Their fair mean is
+bounded by $I$. First test answers now sum freely. The same suffix
+induction on the first tree bounds the operator by the identity for
+each fixed early outcome, before applying its own positive functional.
+Summing their original masses and using two-variable Parseval gives
+\[
+       \sum_{i,j}(3/2)^j\|W_{ij}\|^2\le1 .
+\]
+There is no factor counting possible words. With at most $(n+1)^2$
+coefficients, combining with \eqref{eq:bil-spectral} proves
+\begin{equation}
+ \|W(1,1)-W_*\|\le e_n=
+     \sqrt{n+1}\,e^{-n\beta/2}+(n+1)(3/2)^{-n/8192}.
+  \tag{B11}\label{eq:bil-tail}
+\end{equation}
+
+\paragraph{Small rows at fixed data.} Fix all questions, the second path and
+the early word. Form the retained first operators $D_h$ by the indicated
+coefficient sum on each leaf, leaving out the question weights. The
+sum is taken before forming any square. Define
+$H_r=\sum_{h:\,r(h)=r,\ h\ {\rm permitted}}D_h^*D_h$ without
+including the remote effect or question weights. Then
+\begin{equation}
+  \begin{gathered}
+  \sum_r H_r\le K_n I,\qquad H_r\le K_n e^{-n\gamma} I,\\
+  K_n=(n+1)^4,\qquad
+  \gamma=\tfrac7{64}\log(8/7)-\tfrac1{4096}\log 4.
+  \end{gathered}
+  \tag{B12}\label{eq:bil-rows}
+\end{equation}
+Indeed on both unit circles every unrestricted step is contractive
+after summing its child squares, so each coefficient of the first
+operator column has norm at most one by Fourier averaging. Sum at most
+$(n+1)^2$ and square. With $r$ fixed, each of at least $n/8$ data
+slots now has just one allowed answer. At the radii of \eqref{eq:bil-contraction} the squared
+cost is at most $7/8$ there and at most one elsewhere. Backward
+induction gives column norm at most $(7/8)^{n/16}$. Restrictions can
+only delete orthogonal rows. Fourier extraction of coefficient $(i,j)$
+costs $(7/8)^{-i/2}2^j$. Sum over the retained rectangle and square to
+obtain \eqref{eq:bil-rows}. If counts fail the column is zero. This argument works
+for every ordering of the slots and every adaptive local continuation.
+
+\subsection{Transfer to all remote observations}
+\label{sec:observe}
+
+For $u'\ne0$ in $\mathbb{F}_2^d$ put
+$M_L=\sum_r(-1)^{u'\cdot Lr}H_r$ on one of the fixed branches of
+\eqref{eq:bil-rows}. It is self-adjoint. Since $u'^\top L$ is a fair row,
+\[
+       {\mathbb E}_L M_L^2=\sum_r H_r^2
+                             \le K_n^2e^{-n\gamma}I .
+\]
+All ordered cross terms cancel under expectation. For a branch functional
+$\rho$, a signed continuation depending on $L$ and a proposed output
+$y$ gives a form $\nu$ between $\pm\rho$. Therefore
+$|\nu(M_L)|\le \rho(I)^{1/2}\rho(M_L^2)^{1/2}$ by the contraction
+form argument in Section~\ref{sec:paths}. The mean bound is
+$\rho(I)K_ne^{-n\gamma/2}$. Expand
+$1_{y=Lr}=2^{-d}\sum_{u'}(-1)^{u'\cdot(y+Lr)}$.
+The zero character gives the independent uniform output. Summing $y$
+cancels $2^{-d}$, and there are fewer than $2^d$ remaining characters.
+Average with the true branch masses and question weights. The test has
+no further first record. In particular it can use $a^{(1)}$ on \eqref{eq:bil-agree}, since
+that is a function of $\pi$ and the settings there.
+
+Returning from the retained columns on each side of the comparison costs
+at most $(2+e_n)e_n/2$ on each in half norm. We have proved the claimed
+estimate, using a loose factor for the character sum,
+\begin{equation}
+                \eta_n=(2+e_n)e_n+2^d K_n e^{-n\gamma/2}.
+  \tag{B13}\label{eq:bil-eta}
+\end{equation}
+Natural logarithms are used. Since $\log(8/7)\ge1/8$, $\log4<2$,
+we have $\gamma>1/100$, and $d/n\le2^{-16}$. Thus all terms decay
+exponentially with $n$ up to polynomial factors. The two radii for the
+tails and the smaller radii for fixed data were applied to the very same
+ordered polynomial. A scalar marginal win rate per slot, or an assumption
+that the successive $D$'s commute, would not justify \eqref{eq:bil-tail}--\eqref{eq:bil-rows}.
+
+\subsection{Privacy with a key committed before the response}
+\label{sec:defer}
+
+A fair row $L$ gives a fair bit $Lr$ for each fixed nonzero $r$.
+For $n\ge2$, however, each realized row has a nonzero kernel vector
+$r(L)$, so $Lr(L)=0$. We have to justify the independence required in
+Section~\ref{sec:observe}, since the real issuer already used $L$ in \eqref{eq:bil-ciphertext}.
+
+Fix one marked direction. We show that it can be changed from the true
+message to zeros or to any other fixed message, with all other processing
+in place. Conditional statements below about fresh classical randomness
+are equivalently the indicated sampling orders multiplying the positive
+branch functionals. We never divide by the passing mass.
+
+\paragraph{Hiding the committed key.} Apply \eqref{eq:bil-hiding}--\eqref{eq:bil-commit} to
+the target key with the opening kernel of Section~\ref{sec:digests}, at cost $\delta$.
+We retain $K,X,U$, the other public information and the prior
+systems because the commitment coins are independent of all of them.
+At this intermediate step its public fields can be made by choosing an
+independent dummy $z$ for $g(z)$, a fresh $V$, and a fair last field.
+Discard the dummy $z$. Only the conditional kernel will supply opening
+coins. Signatures are produced on the fields actually present. An opening
+on a zero-probability fiber in this comparison may fail and the subsequent
+protocol performs its ordinary checks.
+
+Here is the exact change of coordinates that allows a late-seed argument.
+At each fixed first record $r$,
+\begin{equation}
+              (L,B)\ \longleftrightarrow\ (L,X),\qquad
+              B=X+Lr
+  \tag{B14}\label{eq:bil-change}
+\end{equation}
+is a bijection preserving the uniform product law. The classical capsule
+can now be formed with an independent uniform $X$. Before the key opening,
+neither $L$ nor $B$ separately has been used in any visible or controlling
+action. This includes the signatures on the header and the evidence.
+The issuer's \textsc{Erase} decision uses only the schedule, settings, $a^{(1)}$,
+the public data and the received evidence. It never tests a proposed
+plaintext. One can defer sampling $L$ altogether.
+
+\paragraph{The early instrument.} Force passage for the target when
+constructing a remote experiment and later restrict its first leaves
+by the actual checks. A failure of preparation in the real protocol
+uses no target message and can be handled identically at both ends.
+On the forced branch include the other groups, public keys, other
+roles, all independent controller coins already needed, $X,U$, the
+public ciphertext, the other participant's actions and previous
+endorsements on the remote side. Private analytical labels need not be
+sent. Through fixing $\pi$ there is no target first dependence except
+the flags, second-side data and the forced pass. Even a joint attempt
+to use another session to construct this response is an allowed
+instrument. The independent ports, with no feedback to the first
+laboratory, are essential here. Complete early stops with default
+outcomes and separate flags. Restrict to the genuine required checks,
+never to a guessed setting probability. An early restriction can be
+folded into the outcome. If waiting on other openings or another
+decision, the remaining checks can instead be left in the continuation.
+
+On paths with no opening and paths ending before the target \textsc{Read} opening,
+$B$ need never be supplied. Keep these branches, including rejected
+evidence, with all ordinary stop behavior. Their only remaining use of
+the target message and $X$ is through
+\begin{equation}
+                         (g(X),PX,U,M+UX).
+  \tag{B15}\label{eq:bil-fields}
+\end{equation}
+In particular a selective failure depending on $a^{(1)}$ and the submitted
+word can be evaluated with the actual first record. No raw $X$ is
+supplied to that operation. For \eqref{eq:bil-privacy} a branch actually disclosing for
+\textsc{Read} is discarded at that send. For a comparison up to a \textsc{Read} opening
+one simply terminates before the send.
+
+\paragraph{The erasure opening.} Use \eqref{eq:bil-eta} on \eqref{eq:bil-agree}, replacing $Lr$ in
+\eqref{eq:bil-change} by an independent fair $d$-bit string at cost $\eta_n$. All
+subsequent actions are a common continuation. They can recover $a^{(1)}$
+by \eqref{eq:bil-agree}, form $K$, sample the same conditional opening kernel, disclose
+the result and run all remaining endorsements, aborts, presentations
+and observers. They need no other target first information. In
+particular $K$ contains $\theta,a^{(1)},L,B$, and the $z$ returned
+on the real side is the actual opening coin string in law. The
+comparison can be applied with the whole unrestricted accepted branch
+followed by any further thinning. This is a single charge on the branch,
+even if the remaining signatures are never completed.
+
+After this change $B$ on the opening branch is uniform independently of
+$X,L$ and the other data used before forming it. Equivalently draw it
+afresh there, since the replacement string in \eqref{eq:bil-change} is used nowhere
+else. Drop the now unused $X$ except in \eqref{eq:bil-fields}. The stopped and released
+branches together have a common sampling rule from \eqref{eq:bil-fields}, the private
+first history in the \emph{analysis} and other independent data. To see
+this without inadvertently giving out $r$, sum the physical first
+paths for \eqref{eq:bil-agree} with a uniform replacement on success, and use the
+original paths on failure. These are disjoint restrictions of the
+same physical instrument. In this rule no test before, during or after
+selection takes $X$ separately as input.
+
+\paragraph{Hiding the payload.} Conditional on any already chosen matrices,
+$X$ is fresh uniform, $U$ is independent, and the side function
+$(g(X),PX)$ has $2\ell+\lambda$ bits. Apply \eqref{eq:bil-hiding} with $t=p$ and
+$d=p+2\ell+3\lambda$, replacing the last field of \eqref{eq:bil-fields} by fair bits at
+cost $\delta$. This comparison is before applying the common rule, so
+it pays for all its decisions together. The resulting experiment is
+independent of the message. Reversing these comparisons for the other
+message gives the one-direction bound in \eqref{eq:bil-privacy}. In particular, the
+actual simulator runs the real honest algorithms with zeros. It uses
+the same untrusted ports once and performs neither conditional
+inversion nor rewinding.
+
+The argument permits fixing classical input labels with their original
+subnormalized prior systems, and then summing them. For several targets
+replace one at a time. For each replacement all other port operations
+and independent records remain available in the remote strategy, with
+their true joint law. Other marks' restrictions select recorded events
+in this comparison. The same proof applies to fixed polynomially many
+fresh transactions with arbitrary intervening remote operations subject
+to the stated isolation and no other use of the replaced input. Summing
+proves \eqref{eq:bil-privacy}. For instance, when both parties erase, the joint public view
+admits simultaneous replacement of both payloads. If only Bob erases,
+the comparison still protects Alice's outgoing payload while she reads
+his. An honest
+holder on a corrupt issuer's direction needs no issuer secret to
+simulate its own \textsc{Erase} request and response. It can run its actual
+isolated measurement, verify the received transcript and sign or stop.
+Its outgoing secret in the opposite direction was already covered.
+
+\section{Public integrity, local verification and correctness}
+\label{sec:integrity}
+
+\subsection{Endorsements under an honest root}
+\label{sec:honest-root}
+
+Fix an honest root $i$. In the reduction place the uniform challenge
+matrix in $A_i$, generate all the honest secrets normally and keep their
+preimages. Include the real interactions, the ledger and any public
+presentations in the reduction. They do not use the LWE challenge
+column. Work at the full sizes specified in Section~\ref{sec:bil-model}.
+
+There is one useful unconditional guessing bound for any particular
+array entry $w$. Until sent, its only uses are its primary digest of
+$\ell$ bits and its secondary digest of $\ell$ bits. The peer may choose
+its matrix in response to seeing the primary digest. For at most $Q$
+candidate guesses at this position before it is sent,
+\begin{equation}
+          \Pr[\text{any correct guess before disclosure}]
+                    \ \le\ Q\,2^{2\ell-(2\ell+2\lambda)}
+                    = Q\,2^{-2\lambda}.
+  \tag{B16}\label{eq:bil-guess}
+\end{equation}
+For a proof, stop the experiment at any request to reveal this entry.
+Sample all other private coins independently of $w$. Supply a fixed
+pair of putative digest strings in place of the entry's two uses.
+This defines a strategy independent of $w$, even for an adaptive
+matrix choice. For each real $w$ the agreeing paths of this strategy
+are exactly those of the real strategy with those two strings. Within
+a path of the fixed-pair strategy at most $Q$ values of $w$ can be
+guessed. Drop the restrictions that the two strings agree and sum
+over $2^{2\ell}$ pairs, then average over uniform $w$. If a digest
+was never requested use a fixed default for its label. Quantum
+auxiliary systems change none of this counting, since a fixed-pair
+strategy has the same outcome law for every external $w$. An honest
+controller never compares a proposed preimage with a secret entry
+and returns a hint. All public checks use only public digests.
+
+Take the first unissued verifying use of a slot. If there was no
+signature or if the signed digest differs, at some previously unopened
+position the presentation must give a preimage of the honest primary
+digest. A different preimage is a $G_{A_i}$ collision with the honest
+entry. An identical preimage is a guess in \eqref{eq:bil-guess}. If a different string
+has the same signed digest, its two encoded inputs give a collision
+directly. If the same string has an altered signature, a changed entry
+gives a collision with its genuine preimage. This covers the header,
+the holder's command and word, and the complete final body. In
+particular the count \eqref{eq:bil-guess} is needed even if an honest secret's public
+digest has many preimages. The primary array of the authenticated root
+alone suffices for this argument.
+
+\subsection{The last signature, partial exchanges and binding}
+\label{sec:peer}
+
+Suppose now that the honest root's endorsement is genuine. A verifying
+final record has the exact $T$ that root approved. The verification
+key arrays on both sides, all primary and secondary digests, all
+headers, response signatures, commands, \textsc{Erase} words and opening coins
+are inside $T$. An altered earlier signature therefore already alters
+the final signed body. The honest final signature itself is protected
+by Section~\ref{sec:honest-root}.
+
+Even an ideal honest signature would leave one issue.
+The peer may be malicious and may have selected a verification key
+permitting many possible signatures of its own. For instance, if
+the peer's primary matrix is zero, every well-sized preimage has the
+same primary digest. The signature of the other party on the body alone
+cannot distinguish those preimages. For any two verifying
+final records on this fixed $T$, a different peer signature has a
+different preimage at a common digest position. Both must fit the
+fixed \textbf{secondary} digest under $A_i$. This gives a collision of
+$G_{A_i}$. The same reasoning applies to two different header signatures
+on a fixed $T_0$. The reduction may compare a presented
+record with a valid locally retained one or two adversarial presentations
+with each other. It does not need a description of the peer's signing
+coins. A verifier may be shown a peer signature that the peer withheld
+in the live run. That signature cannot establish an unissued approval
+by the honest party.
+
+Already at the response stage, the honest holder has signed its word
+only for $T_0^+$ and its particular direction. At the header stage an
+honest issuer has locked the entire classical ciphertext. Given fixed
+arrays, two openings of \eqref{eq:bil-commit} with different keys or coins require a
+collision of $G_{A_i}$. For \eqref{eq:bil-ciphertext}, with the same $X'$ there is just one
+decoded payload, and two different admissible $X'$ also require a
+collision of $G_{A_i}$. These are reductions using the two exhibited
+openings, including when one is available in the honest reduction's
+own records. They assert computational binding. There is no extraction
+claim that an arbitrary corrupt originator knew a plaintext at the
+time it prepared a header.
+
+Thus, apart from collisions and unseen-entry guesses, every verifying
+receipt citing the honest root is confined to
+\begin{equation}
+   \{T\}\times\{\sigma_i\}\times\Sigma_{1-i}(T),
+       \qquad |\Sigma_{1-i}(T)|\le 1.
+  \tag{B17}\label{eq:bil-unique}
+\end{equation}
+We list the honest signature first for either role. Here $T$ denotes
+the unique body signed in the honest final slot, $\sigma_i$ denotes
+its issued signature, and $\Sigma_{1-i}(T)$ is the set of
+exhibited verifying peer signatures on $T$. Without the honest
+final endorsement there is no such record. In \eqref{eq:bil-unique}
+uniqueness is among the polynomially many tested records. It is not
+a claim that the finite map $G_A$ is injective. Equality of the signed
+strings includes the identities and fresh instance identifiers, so
+importing a different peer key or a signature into a new role does
+not evade the check. In particular, when an honest holder is facing
+a dishonest issuer, a valid \textsc{Erase} receipt requires that holder's actual
+header, \textsc{Erase} action and approval of the complete public checks.
+When an honest issuer faces a dishonest holder, a valid \textsc{Erase} receipt
+requires its actual approval after \eqref{eq:bil-agree}. The statistical guarantee
+applies already at the earlier opening.
+
+For $H$ honest roots, $c=3$ slots per root and a bound $Q$ on the
+number of tested candidate signatures per position (count live checks,
+presentations and comparison records), a union bound for the entire
+public game is
+\begin{equation}
+                   \epsilon_{\rm pub}=H\big(\kappa+2c\ell Q\,2^{-2\lambda}\big).
+  \tag{B18}\label{eq:bil-public}
+\end{equation}
+For each root, one reduction records all inputs which witness the
+various collisions and returns the first one found under that root.
+All checks are polynomial in the prescribed caps. Include the root's
+identifier and role in comparisons and never reuse that identifier.
+The argument is valid even with interleaving subject to the finite
+interface. There is no computational replacement followed by an
+unbounded test in \eqref{eq:bil-privacy}.
+
+\paragraph{Privacy on a publicly presented receipt.} For fixed honest issuing
+roots, select the event that a presenter supplies verifying \textsc{Erase} receipts
+for all marked directions. Require the efficient interface only through
+the presentations and public checks. On each input list the part of this
+event outside the no-\textsc{Read} event of \eqref{eq:bil-privacy} has mass at most \eqref{eq:bil-public}. In fact, an
+honest issuer that opened for \textsc{Read} never signs a final body giving \textsc{Erase}
+for that direction. Removing the exceptional part costs at most half of
+\eqref{eq:bil-public} in half norm on each side. Apply \eqref{eq:bil-privacy} on the remaining recorded event.
+Thus on the presented substate the bound is $\epsilon_{\rm priv}+\epsilon_{\rm pub}$, even
+under unrestricted later observation. At the issuer's actual \textsc{Erase} decision
+the stronger bound \eqref{eq:bil-privacy} needs no efficient interface at all.
+
+\subsection{Local verification after unbounded computation}
+\label{sec:local}
+
+For local equality testing we use a short keyed hash, in the spirit of
+Wegman and Carter~\cite{WC}. After validating the complete $R$ and before
+deleting its local copy, each honest controller draws a fresh private uniform
+$\alpha$ from $\mathbb F_{2^a}$ with $a$ the least power of two at least
+$\lambda$. Store $\alpha$ and
+\[
+             H_R(\alpha),\qquad
+             H_R(Z)=Z^{|R|}+\sum_{i=0}^{|R|-1} R_i Z^i .
+\]
+A separate completion bit is zero until completion. A local check of
+$R'$ requires the completion bit, a legal length and $H_{R'}(\alpha)=H_R(\alpha)$. The ordinary public checks can
+also be repeated. The saved value and point are never sent. Each different
+record gives a nonzero difference polynomial, by the leading marker
+also across lengths. It has at most $N_{\rm rec}$ roots by polynomial
+division. To handle adaptive checks, run the comparison up to the first
+false acceptance with the private equality predicate replaced by exact
+string equality. That comparison history, including replies to exact
+replays, is independent of $\alpha$. The probability of a first difference
+is bounded by the union of the root events along that history. This
+gives the stated $Q N_{\rm rec}2^{-\lambda}$ even with arbitrary normal
+processing of the replies. Since $\lambda\le a<2\lambda$, the private
+storage is $2a+1<4\lambda+1$ bits per record. The bound limits
+the number of presentations, while the work between presentations is
+unrestricted.
+
+For completeness the field can be built starting at $\mathbb{F}_2$ by
+doubling the binary dimension $b_0$ at each step. The polynomial
+$\operatorname{tr}(x)=\sum_{i=0}^{b_0-1}x^{2^i}$ takes values fixed by
+squaring, since $x^{2^{b_0}}=x$ (multiply all nonzero field elements by
+$x\ne0$ and compare the products). It is linear over $\mathbb{F}_2$ and
+nonzero as a function by the polynomial root bound. Some basis element
+has trace one. The map $y\mapsto y^2+y$ has kernel $\{0,1\}$ and image
+the trace-zero subspace by counting. Adjoining a root of $Z^2+Z+t_0$
+for such a trace-one element $t_0$ gives the next field, since the
+quadratic has no root in the previous one. Field operations use a
+constant number of half-size operations per multiplication through
+logarithmically many levels. Finding the trace-one element by the basis
+test and repeated squaring is polynomial as well.
+
+\subsection{Honest use, hostile equipment and cost}
+\label{sec:correctness}
+
+For honest hardware each slot uses
+$(|00\rangle+|11\rangle)/\sqrt2$, separately across slots. Use $Z,X$
+on the first side, $(Z+(-1)^y X)/\sqrt2$ on the second side for tests
+and release the second half otherwise. Here $Z=\operatorname{diag}(1,-1)$
+and $X$ interchanges the two basis vectors. Encode signs by $(-1)^a$.
+The state has expectations one for $Z\otimes Z,X\otimes X$ and zero
+for the two cross terms, giving win probability $\omega$ and perfect
+matched measurements. Thus \eqref{eq:bil-agree} holds on \textsc{Erase} and $r'=r$ on \textsc{Read}.
+All honest openings and signatures verify by substitution.
+
+Per direction the preparation rejection probability is at most
+\begin{equation}
+       e^{-n/8}+2e^{-n/32}+\exp(-n\,2^{-32}/2).
+  \tag{B19}\label{eq:bil-honest}
+\end{equation}
+Indeed the respective expected fractions are $1/2$ for tests,
+$1/4$ for each generation type and $\omega$ for wins conditional on
+the test set. A mean of $b_1$ independent Bernoulli variables falls
+below its expectation by $u_1>0$ with probability at most
+$\exp(-2b_1u_1^2)$. To derive this, the log moment generating function
+of one centered variable has zero value and derivative at zero, and
+second derivative the variance under exponential tilting, at most
+$1/4$. Integrate twice, multiply the resulting moment bounds and
+apply Markov at tilt $-4u_1$. For wins use at least $n/4$ tests.
+Sum \eqref{eq:bil-honest} over the directions. All public caps here are polynomials,
+without a claim of practical constants.
+
+For hostile equipment with honest controllers fix a target \textsc{Read}.
+The receiving port was closed to outside
+input before any public ciphertext or key-dependent information. The
+honest controller gives it only the settings on \textsc{Read}. For the bound,
+make this request regardless of later stops and keep the actual
+restrictions only on the output. Its word $r'$ is independent of $L$
+in this forced calculation. More explicitly, take its joint record
+with the first answers before any operations depending on $L$, using
+the commuting port and summing unrestricted exterior outcomes. A
+subsequent decision to go through with \textsc{Read} or to stop only removes
+mass from the event bounded this way. More formally, at fixed settings
+the unrestricted operation on the sealed port commutes with intervening
+exterior operations by isolation. On the \textsc{Read} histories put this same
+request first, and complete the other histories in the bound by using
+that request with its answer ignored. Retain no restriction on the
+exterior outcomes. The resulting joint law of $(r,r')$ is independent
+of the fresh $L$ even though the public fields need not be. Both
+controllers use the actual authenticated opening. If $r'=r$ the decode
+is exact. Otherwise passing
+the projected check requires
+\[
+                           PL(r'+r)=0 .
+\]
+Its probability is $2^{-\lambda}$ since the first $\lambda$ rows are
+independent and the word is nonzero. This proves the asserted bound.
+
+Uniform bit matrices, the exact modular digests and the three endorsement
+arrays need polynomially many bits. In particular \eqref{eq:bil-commit} is sized \emph{after}
+the choice of $n,d$, the signing arrays have size depending only on
+$\lambda$, and the signed strings contain no copy of their own signature.
+Neither proof-only coefficient tables nor conditional inversion are
+implemented. All claims use ordinary fresh private coins. The only hardness
+assumption for public integrity is the decisional LWE assumption of
+Section~\ref{sec:1.1}. This completes the proof of the theorem in
+Section~\ref{sec:games}.\qed
+
+\clearpage
+\section{Scope and limitations}
+\label{sec:limits}
+
+\subsection{Two tight limits on public verification}
+\label{sec:bounds}
+
+The following bounds concern the information available to a reader.
+Both are tight in the sense that the reader's acceptance probability
+on the indistinguishable input is \emph{exactly} its completeness
+probability. Neither bound estimates the error of the efficient
+presentation game in Section~\ref{sec:games}.
+
+\paragraph{Attribution without an authentic key.}
+Suppose the reader has no authentic key, shared record, private secret
+or authenticated identity information. Compare two histories. In one,
+the two named controllers run the honest algorithms. In the other, two
+different controllers run the same distribution of algorithms, labels
+and equipment under those names. Even the finite honest EPR realization
+of Section~\ref{sec:correctness} suffices. The classical input to the
+reader has the same law in both histories. Every randomized test
+therefore attributes the second record to the named controllers with
+exactly the probability with which it accepts the first. Completeness
+at least $1-e$ forces false attribution at least $1-e$.
+
+An authentic root supplies the missing identity information. The live
+parties exchange keys over an authenticated channel. A later reader
+checks relative to the authentic root of the participant whose approval
+is asserted. There is no registration authority and no private verification
+secret for that reader.
+
+\paragraph{A fixed public key cannot identify the realized history.}
+Now supply an authentic pre-transaction key $v$ but no information fixed
+after the transaction. Suppose distinct records $R_0,R_1$ are both in
+the completeness support for this same $v$. Let $p(v,R)$ be the
+acceptance probability of the public predicate. If only $R_0$ was issued
+and the reader is shown $R_1$, its acceptance probability is still
+$p(v,R_1)$. Thus pointwise completeness $1-e$ on the second history
+forces acceptance with probability at least $1-e$ on the first.
+For perfect completeness both records must be accepted.
+
+For a deterministic public predicate and a finite length cap, a fiber
+with two accepted records cannot have information-theoretic uniqueness
+against an unbounded presenter. The finite set of accepted strings other
+than the realized one is nonempty. This observation places no lower
+bound on efficient presentation error. In our protocol the same roots
+allow successful histories with different commands, or simply different
+$U$ in \eqref{eq:bil-ciphertext}. The private point and value in
+Section~\ref{sec:local} depend on completion and hence give the local
+reader information absent from this experiment. Statistical privacy at
+actual erasure needs neither form of subsequent authentication.
+
+\subsection{What the parties certify}
+\label{sec:certify}
+
+\paragraph{Issuance, arrival and consumption.}
+Fix an honest first final signer and the body it signs. Its endorsement
+is identical whether the peer sends back its final signature or computes
+it and withholds it. A later reader of the complete record cannot tell
+which arrival took place. The release decision remains well defined.
+There is no fairness or proof of delivery of the last packet. Two identical
+copies also give identical input to a stateless checker.
+
+\paragraph{Private behavior.}
+A dishonest issuer may already have copies of the payload. No evidence
+from the holder certifies that the issuer forgot it. Binding of two
+exhibited openings neither extracts a plaintext from a malformed header
+nor certifies an issuer's private Bell score. An unobserved local ancilla
+can also change a holder's internal operation without changing a single
+public field. Once the holder receives a classical output, a private copy
+is compatible with the same subsequent public behavior and perfectly
+distinguishes two different outputs. This is why erasure excludes
+previous delivery of that ciphertext.
+
+\paragraph{Related sessions.}
+An endorsement cannot be transferred to a different context under the
+same honest root except within \eqref{eq:bil-public}. Freshly authorized
+sessions can be related. For instance, an invoice can name a prior public
+transaction. The comparison \eqref{eq:bil-privacy} includes remote
+systems even when the holder routes a quantum transmission elsewhere.
+It excludes reuse of the private first laboratory as an oracle and access
+to an honest controller's private storage. The protocol uses interactive
+secret-key release. We claim neither public-key chosen-ciphertext security
+nor non-malleability of arbitrary hidden values in unrelated unopened
+commitments.
+
+\paragraph{Rare receipts.}
+Two experiments can each accept with probability $2^{-\lambda}$ and
+then output opposite fixed bits. Their accepted half distance is
+$2^{-\lambda}$ while their conditional half distance is one. If both
+masses are at least $p>0$, an unnormalized half distance $\epsilon$
+gives a normalized bound $2\epsilon/p$. Change the numerator first
+and then use that the masses differ by at most $2\epsilon$.
+No uniform small conditional error for exponentially rare receipts
+follows from \eqref{eq:bil-privacy}.
+
+\subsection{The two-party boundary}
+\label{sec:party-limit}
+
+General sourceless active multiparty computation (MPC) for $k\ge 3$
+parties remains open. Bilateral deletion still has two controllers.
+The straight-line simulation in Section~\ref{sec:7.4.2} is in the
+bit-OT hybrid. Its physical instantiation in Section~\ref{sec:7.4.3}
+retains the adjoints and reflections of Sections~\ref{sec:1.2},
+\ref{sec:1.4} and~\ref{sec:3.2}. Moving those calls offline does not
+make the end-to-end simulation straight-line.
+
+Even with ideal pairwise calls, let party $0$ supply a bit $x$ and let
+parties $1$ and $2$ both receive $x$. With both deliveries, a common
+submission permits only $(0,0)$ or $(1,1)$. Two independent pairwise
+evaluations allow the first party to submit different bits, yielding
+$(0,1)$. The missing step is consistency of one assignment across
+pairs. This example rules out the independent-pair inference alone.
+
+\subsection{Scope of the finite checks}
+\label{sec:checks}
+
+The accompanying Python program checks finite identities and examples.
+It tests transfer and circuit accounting, erasure choices, Walsh identities,
+ordered operator products and filter bounds at selected parameters.
+For the bilateral protocol it checks rational one-slot inequalities and
+a two-slot history with noncommuting rows, compares the retained
+coefficients with a two-circle Parseval sum, and enumerates small
+commitment fibers and delayed key laws. Further examples test adaptive
+guesses, polynomial fingerprints over $\mathbb F_{16}$ and two-way
+receipts under both assignments of a degenerate primary matrix.
+The transaction examples use reduced dimensions. The normal-instrument
+bounds, asymptotic estimates and security reductions are analytic.
+The program does not test the LWE assumption.
+
 \section*{Author contributions and use of AI}
 
-Qian Peng and Peiwei Wu conceived the research program, shaped the theoretical framework and proof strategy, reviewed and revised the manuscript, and take responsibility for the content of the paper. AI assistants (Antigravity and Codex) contributed to proof exploration, verification scripting, and manuscript drafting.
+Qian Peng and Peiwei Wu conceived the research program, shaped the framework and proof strategy, and take responsibility for the content of the paper. An AI assistant (Antigravity) contributed to proof exploration, verification scripting, and manuscript drafting.
 
+\clearpage
 \begin{thebibliography}{99}
 \addcontentsline{toc}{section}{References}
 \small
 \raggedright
-\setlength{\itemsep}{.45em plus .15em minus .1em}
+\setlength{\itemsep}{.24em plus .1em minus .08em}
 
 \bibitem{ABKK}
 A.~Agarwal, J.~Bartusek, D.~Khurana and N.~Kumar.
@@ -3482,6 +4827,16 @@ Cryptography with certified deletion.
 \emph{CRYPTO 2023}, 192--223.
 \href{https://arxiv.org/abs/2207.01754}{arXiv:2207.01754}.
 
+\bibitem{BKMPW}
+J.~Bartusek, D.~Khurana, G.~Malavolta, A.~Poremba and M.~Walter.
+Weakening assumptions for publicly-verifiable deletion.
+\href{https://arxiv.org/abs/2304.09846v2}{arXiv:2304.09846v2} (2023).
+
+\bibitem{BKP}
+J.~Bartusek, D.~Khurana and A.~Poremba.
+Publicly-verifiable deletion via target-collapsing functions.
+\href{https://arxiv.org/abs/2303.08676v2}{arXiv:2303.08676v2} (2023).
+
 \bibitem{BR}
 J.~Bartusek and J.~Raizes.
 Secret sharing with certified deletion.
@@ -3505,10 +4860,20 @@ and computational assumptions.
 \href{https://doi.org/10.1088/1367-2630/accf32}{\emph{New J. Phys.} \textbf{25}, 053019 (2023)}.
 \href{https://arxiv.org/abs/2111.08595}{arXiv:2111.08595}.
 
+\bibitem{CGR}
+A.~\c{C}akan, V.~Goyal and J.~Raizes.
+How to delete without a trace: certified deniability in a quantum world.
+\href{https://arxiv.org/abs/2411.05176v1}{arXiv:2411.05176v1} (2024).
+
 \bibitem{CHSH}
 J.~F. Clauser, M.~A. Horne, A.~Shimony and R.~A. Holt.
 Proposed experiment to test local hidden-variable theories.
 \href{https://doi.org/10.1103/PhysRevLett.23.880}{\emph{Phys. Rev. Lett.} \textbf{23}, 880--884 (1969)}.
+
+\bibitem{DS}
+K.~Dey and R.~Safavi-Naini.
+Hybrid encryption with certified deletion in preprocessing model.
+\href{https://arxiv.org/abs/2601.10542v3}{arXiv:2601.10542v3} (2026).
 
 \bibitem{HMNY}
 T.~Hiroka, T.~Morimae, R.~Nishimaki and T.~Yamakawa.
@@ -3522,6 +4887,11 @@ J.~Kilian.
 Founding cryptography on oblivious transfer.
 \href{https://doi.org/10.1145/62212.62215}{\emph{STOC 1988}, 20--31}.
 
+\bibitem{KNY}
+F.~Kitagawa, R.~Nishimaki and T.~Yamakawa.
+Publicly verifiable deletion from minimal assumptions.
+\href{https://arxiv.org/abs/2304.07062v1}{arXiv:2304.07062v1} (2023).
+
 \bibitem{KST}
 S.~Kundu, J.~Sikora and E.~Y.-Z. Tan.
 A device-independent protocol for XOR oblivious transfer.
@@ -3533,6 +4903,12 @@ S.~Kundu and E.~Y.-Z. Tan.
 Composably secure device-independent encryption with certified deletion.
 \href{https://doi.org/10.22331/q-2023-07-06-1047}{\emph{Quantum} \textbf{7}, 1047 (2023)}.
 \href{https://arxiv.org/abs/2011.12704}{arXiv:2011.12704}.
+
+\bibitem{Lamport}
+L.~Lamport.
+\href{https://lamport.azurewebsites.net/pubs/dig-sig.pdf}{Constructing
+digital signatures from a one way function}.
+Technical Report CSL-98 (1979).
 
 \bibitem{Lo}
 H.-K. Lo.
@@ -3554,6 +4930,12 @@ T.~Metger, Y.~Dulek, A.~Coladangelo and R.~Arnon-Friedman.
 Device-independent quantum key distribution from computational assumptions.
 \href{https://doi.org/10.1088/1367-2630/ac304b}{\emph{New J. Phys.} \textbf{23}, 123021 (2021)}.
 \href{https://arxiv.org/abs/2010.04175}{arXiv:2010.04175}.
+
+\bibitem{MSM}
+S.~Murshid, R.~Sarkar and M.~Mandal.
+Registered attribute-based encryption with publicly verifiable certified
+deletion, everlasting security, and more.
+\href{https://arxiv.org/abs/2603.07646v1}{arXiv:2603.07646v1} (2026).
 
 \bibitem{Naor}
 M.~Naor.
@@ -3598,6 +4980,11 @@ Everlasting multi-party computation.
 J.~Watrous.
 Zero-knowledge against quantum attacks.
 \href{https://doi.org/10.1137/060670997}{\emph{SIAM J. Comput.} \textbf{39}, 25--58 (2009)}.
+
+\bibitem{WC}
+M.~N. Wegman and J.~L. Carter.
+New hash functions and their use in authentication and set equality.
+\href{https://doi.org/10.1016/0022-0000(81)90033-7}{\emph{J. Comput. System Sci.} \textbf{22}(3), 265--279 (1981)}.
 
 \bibitem{Winter}
 A.~Winter.

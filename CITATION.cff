@@ -1,8 +1,8 @@
 cff-version: "1.2.0"
 type: software
-title: "Sourceless device-independent post-quantum batch oblivious transfer, active two-party computation, and certified delivery-or-erasure in general operator algebras"
+title: "Sourceless Device-Independent Post-Quantum Batch Oblivious Transfer, Active Two-Party Computation, and Bilateral Non-Malleable Certified Deletion in General Operator Algebras"
 message: "Please cite the accompanying preprint if you use the results or the verification program."
-version: "1.0.0"
+version: "1.1.0"
 date-released: "2027-01-01"
 authors:
   - family-names: "Peng"
@@ -12,16 +12,19 @@ authors:
   - family-names: "Wu"
     given-names: "Peiwei"
     orcid: "https://orcid.org/0009-0008-3096-1669"
+repository-code: "https://github.com/zxcipo753/sourceless-di-pq-batch-ot-active-2pc-certified-deletion"
 license: "MIT"
 keywords:
   - "oblivious transfer"
   - "device-independent quantum cryptography"
   - "certified deletion"
+  - "publicly verifiable deletion"
+  - "transcript non-malleability"
   - "two-party computation"
   - "von Neumann algebras"
 preferred-citation:
   type: unpublished
-  title: "Sourceless device-independent post-quantum batch oblivious transfer, active two-party computation, and certified delivery-or-erasure in general operator algebras"
+  title: "Sourceless Device-Independent Post-Quantum Batch Oblivious Transfer, Active Two-Party Computation, and Bilateral Non-Malleable Certified Deletion in General Operator Algebras"
   authors:
     - family-names: "Peng"
       given-names: "Qian"
@@ -32,6 +35,10 @@ preferred-citation:
       orcid: "https://orcid.org/0009-0008-3096-1669"
   year: 2027
   date-published: "2027-01-01"
-  version: "1.0.0"
+  version: "1.1.0"
   license: "CC-BY-4.0"
+  identifiers:
+    - type: doi
+      value: "10.5281/zenodo.25856594"
+      description: "Concept DOI for all releases of the preprint."
   notes: "Preprint."

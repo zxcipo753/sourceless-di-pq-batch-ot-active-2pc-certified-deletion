@@ -1,8 +1,8 @@
 {
-  "title": "Sourceless device-independent post-quantum batch oblivious transfer, active two-party computation, and certified delivery-or-erasure in general operator algebras",
+  "title": "Sourceless Device-Independent Post-Quantum Batch Oblivious Transfer, Active Two-Party Computation, and Bilateral Non-Malleable Certified Deletion in General Operator Algebras",
   "upload_type": "publication",
   "publication_type": "preprint",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publication_date": "2027-01-01",
   "creators": [
     {
@@ -14,12 +14,14 @@
       "orcid": "0009-0008-3096-1669"
     }
   ],
-  "description": "We construct a device-independent protocol for transferring a batch of strings without trusting the quantum source. A single private classical controller tests two isolated laboratories that may retain memory. The proof allows arbitrary mutually commuting von Neumann algebras and uses decisional learning with errors against quantum circuits with independent advice at the computational interfaces. After certification, the view of a corrupt receiver admits statistical simulation with one choice per pair, even under unrestricted later observation. The same protocol gives computational simulation against a corrupt sender. One offline batch supports active two-party evaluation of classical circuits with abort. We prove a dimension-free entropy bound that rules out everlasting privacy in both directions at successful delivery for purifiable endpoints. We also construct a protocol in which the receiver can choose delivery or certify erasure after a common encrypted transmission. Accepted erasure releases the actual decryption material but gives no application output.",
+  "description": "First released on 2027-01-01 (v1 DOI: 10.5281/zenodo.25856595); v1.1.0 integrates bilateral certified deletion with publicly verifiable non-malleable classical transcripts and tight impossibility bounds.\n\nWe construct device-independent batch oblivious transfer of strings from an untrusted quantum source. One offline batch supports active two-party computation with abort. A dimension-free entropy inequality limits bilateral everlasting privacy at successful delivery. In a separate protocol the receiver may certify erasure of both alternatives before delivery and then receive the actual decryption material.\n\nFor one directed message or two in opposite directions, each holder can choose independently to read or erase. A public reader checks the exact classical record relative to an authentic verification key of the participant whose endorsement is asserted. Integrity assumes plain decisional learning with errors through the tested presentation, with no registration authority or trusted public setup. Statistical privacy at an honest issuer’s erasure decision allows arbitrary normal processing in commuting von Neumann algebras without finite-dimensional or tracial approximation. Either party can check its own completed record after unbounded computation with O(λ) private bits. Two tight bounds explain why public data alone cannot establish identity without an authentic key or identify the actual record from a fixed preliminary key shared by multiple possible histories.",
   "keywords": [
     "device-independent quantum cryptography",
     "post-quantum cryptography",
     "oblivious transfer",
     "certified deletion",
+    "publicly verifiable deletion",
+    "transcript non-malleability",
     "everlasting security",
     "two-party computation",
     "von Neumann algebras"

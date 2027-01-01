@@ -1,10 +1,17 @@
-"""Exact finite checks for the manuscript (9 new two-party/erasure groups + 29 inherited PW groups). Python 3.8+, standard library."""
-from collections import Counter
+#!/usr/bin/env python3
+"""Exact finite checks for transfer, two-party computation and certified deletion.
+
+Python 3.8+ with assertions enabled. All inputs are local constants or samples
+from explicitly seeded private generators. Only the standard library is used.
+PW denotes the companion encryption paper cited in the bibliography.
+"""
+from collections import Counter, defaultdict
 from fractions import Fraction as F
-from itertools import product
+from functools import reduce
+from itertools import combinations, product
 from math import comb
 from operator import xor
-from functools import reduce
+from random import Random
 
 
 def total(xs):
@@ -381,7 +388,7 @@ def test_effects():
         a = channel(a)
     assert plus(d, scale(eta-1, channel(d))) == plus(scale(eta, f), scale(-eta*(1-eta)**6, a))
 
-    # Inherited PW eq. (16), with a noninjective label map z and 2-by-2 effects.
+    # PW eq. (16), with a noninjective label map z and 2-by-2 effects.
     effects = [scale(F(1, 2), plus(I, r)) for r in refs]
     omega = list(product(range(4), range(4), range(2)))
     label = [0, 0, 1, 0]
@@ -525,7 +532,7 @@ def test_slot_matrices():
 
 
 def test_new_budgets():
-    # Rational lower bounds for inherited PW (5), (23), (24), (27) and (29).
+    # Rational lower bounds for PW (5), (23), (24), (27) and (29).
     gap = F(37, 1000)
     assert F(141421, 100000)**2 < 2
     assert (F(141421, 100000)-4*gap)**2 > F(8, 5)
@@ -547,7 +554,7 @@ def test_new_budgets():
     assert 33*dyadic(31) < dyadic(25)
     assert tau*2**32 < dyadic(25)
     assert 5*dyadic(22)*F(7, 10) < dyadic(16)
-    # Includes the extra k-bit charge in the positive event of inherited PW Sec. 6.5.
+    # Includes the extra k-bit charge in the positive event of PW Sec. 6.5.
     assert (23+1+F(1, 8)+F(1, 8))*F(7, 10) < 64
     assert F(1, 8)+F(1, 8) < F(1, 2)
     for power in (28, 29, 30, 31, 36, 42, 52):
@@ -595,7 +602,7 @@ def test_batch_pivot():
                        compose(h, n), ip(h, off2) ^ e)
                 law[key] += 1
             assert law == {key: 64*count for key, count in reference.items()}
-        # At h=0 both rows vanish. This row cannot be included in inherited PW (20).
+        # At h=0 both rows vanish. This row cannot be included in PW (20).
         assert set(compose(0, m) for m in mats) == {0}
     # Changing to the other additive share preserves both field equations.
     for p, m0, m1, b in product(range(4), range(4), range(4), range(2)):
@@ -624,7 +631,7 @@ def test_weighted_rows():
                     for j, (p, a) in enumerate(zip(probs, refs))) for x in range(8)]
     assert mat_sum(gram(w) for w in rows) == scale(8*sum(p*p for p in probs), I)
     assert psd(plus(scale(8*max(probs), I), scale(-1, mat_sum(gram(w) for w in rows[4:]))))
-    # Exact conditional Bessel calculation (inherited PW (15)) at an already constrained child.
+    # Exact conditional Bessel calculation (PW (15)) at an already constrained child.
     omega = [(x, m, n) for x, m, n in product(range(2), range(8), range(8))
              if ip(m, 7) == x]
     effects = [scale(F(1, 2), plus(I, refs[(3*m+n+2*x) % 8])) for x, m, n in omega]
@@ -789,7 +796,7 @@ def test_energy_and_moments():
                    for i in range(n//2+1))
         assert mean == F(comb(2*n, n), 2**n)
         assert mean >= F(2**n, 2*n+1)
-    # Unordered commuting simplification would be invalid in inherited PW (28).
+    # Unordered commuting simplification would be invalid in PW (28).
     h = (scale(F(1, 8), plus(I, X)), scale(F(1, 8), plus(I, Z)),
          scale(F(1, 8), plus(I, scale(-1, X))))
     assert psd(plus(I, scale(-1, mat_sum(h))))
@@ -926,7 +933,7 @@ def walsh(values):
 
 
 def check_walsh_bounds(m, rows, terms):
-    # Low and high degrees in inherited PW (34), with row-dependent certificate signs.
+    # Low and high degrees in PW (34), with row-dependent certificate signs.
     size = 1 << m
     labels = range(size)
     p = F(1, 8)
@@ -1190,7 +1197,7 @@ def mark_filter(m, a, j):
 
 def test_flip_filter():
     # Small cubes with explicit Walsh expansion, then large grouped
-    # moments where inherited PW (47) is strictly smaller than one.
+    # moments where PW (47) is strictly smaller than one.
     for m in range(1, 10):
         for a in (1, 2, 3, 5):
             vals = [mark_filter(m, a, weight(i)) for i in range(1 << m)]
@@ -1219,7 +1226,7 @@ def test_flip_filter():
             a = d*s0
             assert (1152*d)**2*s0 <= n
             assert (1152*a)**2 <= n*s0
-            # Compare the squared right side of inherited PW (50) (including the
+            # Compare the squared right side of PW (50) (including the
             # earlier syndrome charge 4*s0^2+1; see test_erase_budgets for the
             # zero-syndrome 2*k'+1 bound of this manuscript) with lambda^(-2).
             num = (2*n**2*(n+1)**2)**2 * (1152*a)**(2*a)
@@ -1576,6 +1583,572 @@ def test_erase_budgets():
             assert 1+(n+1)*3**(2*a) <= 1+(n+1)*(1 << (4*a))
 
 
+# Bilateral deletion, public receipts and local verification.
+def check(condition, name):
+    if not condition:
+        raise AssertionError(name)
+
+
+def parity(x):
+    return bin(x).count("1") & 1
+
+
+def binary(rows, x):
+    return sum(parity(row & x) << j for j, row in enumerate(rows))
+
+
+def constants():
+    s, gap = F(1, 4096), F(1, 65536)
+    check(F(1, 64) / (24 + s) > (gap + s) / 2, "positive beta")
+    lower = F(7, 64 * 8) - F(2, 4096)
+    check(lower > F(1, 100) and lower / 2 > F(1, 65536), "gamma")
+    check(8 * 8 * 8 < 24**2, "CHSH loss coefficient")
+    for lam in [2, 8, 16, 32, 64, 127, 128, 1024]:
+        b = (lam**5 - 1).bit_length()
+        ell = lam * b
+        m = (lam + 1) * b + 2 * lam
+        check(m - ell == b + 2 * lam, "step size")
+        if lam >= 16:
+            check(2 * m * lam**2 + 1 < 1 << b, "interval fraction")
+        for p in [1, lam, 7 * lam**2]:
+            d = p + 2 * ell + 3 * lam
+            n = (d + lam) << 16
+            t = 2 * n + d * n + d
+            check(n % 4096 == 0 and d * 65536 < n, "cuts")
+            check(2 * ell + lam + p - d == -2 * lam, "payload entropy")
+            check(2 * ell + t - (2 * ell + t + 2 * lam) == -2 * lam,
+                  "commitment entropy")
+    # Even modulus. The intervals including both endpoints have 2*bnd+1 points.
+    for q, bnd in [(8, 2), (16, 5)]:
+        for z in product([-1, 0, 1], repeat=2):
+            if not any(z):
+                continue
+            hist = Counter((z[0]*a + z[1]*b) % q
+                           for a, b in product(range(q), repeat=2))
+            check(set(hist.values()) == {q}, "unit coordinate")
+            check(sum(v for a, v in hist.items() if min(a, q-a) <= bnd)
+                  == (2*bnd + 1)*q, "closed circular interval")
+
+
+# Small exact real matrices. Matrix products are ordered.
+def mat(n, rule):
+    return tuple(tuple(F(rule(i, j)) for j in range(n)) for i in range(n))
+
+
+def eye(n):
+    return mat(n, lambda i, j: int(i == j))
+
+
+def add(*ms):
+    return mat(len(ms[0]), lambda i, j: sum(m[i][j] for m in ms))
+
+
+def matrix_scale(a, m):
+    return mat(len(m), lambda i, j: a * m[i][j])
+
+
+def sub(a, b):
+    return add(a, matrix_scale(-1, b))
+
+
+def transpose(a):
+    return tuple(zip(*a))
+
+
+def matrix_product(a, *bs):
+    for b in bs:
+        n = len(a)
+        a = mat(n, lambda i, j: sum(a[i][k] * b[k][j] for k in range(n)))
+    return a
+
+
+def kron(a, b):
+    n = len(b)
+    return mat(len(a) * n, lambda i, j: a[i//n][j//n] * b[i % n][j % n])
+
+
+def det(a):
+    if not a:
+        return 1
+    return sum((-1)**j * val * det(tuple(row[:j] + row[j+1:] for row in a[1:]))
+               for j, val in enumerate(a[0]) if val)
+
+
+def matrix_psd(a):
+    check(a == transpose(a), "symmetric matrix")
+    for r in range(1, len(a)+1):
+        for idx in combinations(range(len(a)), r):
+            minor = tuple(tuple(a[i][j] for j in idx) for i in idx)
+            if det(minor) < 0:
+                return False
+    return True
+
+
+def reflection(a, b, c):
+    check(a*a + b*b == c*c, "reflection parameters")
+    return ((F(a, c), F(b, c)), (F(b, c), F(-a, c)))
+
+
+def proj(unit, a, bit):
+    return matrix_scale(F(1, 2), add(unit, matrix_scale((-1)**bit, a)))
+
+
+def central(a, b):
+    return matrix_scale(F(1, 2), add(matrix_product(a, b), matrix_product(b, a)))
+
+
+I2, I4 = eye(2), eye(4)
+OBS_Z, OBS_X = reflection(1, 0, 1), reflection(0, 1, 1)
+OBS_R = reflection(3, 4, 5)
+OBS_J = reflection(5, 12, 13)
+
+
+def slot_bounds():
+    for a in (OBS_X, OBS_R, OBS_J, OBS_Z, matrix_scale(-1, OBS_Z), matrix_scale(-1, OBS_R)):
+        c = central(OBS_Z, a)
+        d = matrix_product(c, c)
+        check(matrix_product(a, a) == I2 and matrix_product(c, a) == matrix_product(a, c), "functional calculus")
+        for b in (OBS_X, OBS_J, OBS_Z):
+            s = add(kron(OBS_Z, add(OBS_R, b)), kron(a, sub(OBS_R, b)))
+            rhs = sub(matrix_scale(8, I4), matrix_scale(2, kron(d, I2)))
+            check(matrix_psd(sub(rhs, matrix_product(s, s))), "CHSH square")
+        f2 = sub(I2, matrix_scale(F(1, 8), d))
+        for bit, pi in product(range(2), repeat=2):
+            p = proj(I2, OBS_Z, bit)
+            q = proj(I2, a, pi)
+            wrong = sub(I2, q)
+            compressed = matrix_product(p, add(q, matrix_scale(F(1, 4), wrong)), p)
+            y = matrix_scale((-1)**(bit + pi), c)
+            check(compressed == matrix_product(p, add(matrix_scale(F(5, 8), I2),
+                                           matrix_scale(F(3, 8), y))), "compression")
+            check(matrix_psd(sub(matrix_scale(F(7, 8), p), matrix_product(f2, compressed))),
+                  "small row contraction")
+            mean = matrix_scale(F(1, 2), add(add(q, matrix_scale(F(3, 2), wrong)),
+                                      add(q, matrix_scale(F(1, 2), wrong))))
+            check(mean == I2, "mismatch tilt")
+    # Ideal EPR correlators, scaling each second observable by sqrt(2).
+    for x, y in product(range(2), repeat=2):
+        corr = kron((OBS_Z, OBS_X)[x], add(OBS_Z, matrix_scale((-1)**y, OBS_X)))
+        check(sum(corr[i][j] for i in (0, 3) for j in (0, 3))
+              == 2 * (-1)**(x*y), "EPR correlator")
+
+
+def step(parent, a0, a1, bit, pi):
+    c = central(a0, a1)
+    d = matrix_product(c, c)
+    p = proj(parent, a0, bit)
+    return p, {(i, j): matrix_product(p, filt, proj(parent, a1, pi ^ j))
+               for i, filt in enumerate([sub(parent, d), d]) for j in (0, 1)}
+
+
+def ordered(second, first):
+    out = defaultdict(lambda: matrix_scale(0, I4))
+    for (i, j), b in second.items():
+        for (k, l), a in first.items():
+            out[i+k, j+l] = add(out[i+k, j+l], matrix_product(b, a))
+    return out
+
+
+def parseval_grid(poly, a, b):
+    # Four roots of unity on each circle, computing complex values in pairs.
+    direct = F(0)
+    for u, v in product(range(4), repeat=2):
+        parts = [matrix_scale(0, I4) for _ in range(2)]
+        for (i, j), m in poly.items():
+            k = (u*i + v*j) % 4
+            parts[k % 2] = add(parts[k % 2],
+                               matrix_scale((-1)**(k//2) * a**i * b**j, m))
+        direct += sum(c*c for val in parts for row in val for c in row)
+    coeff = sum(a**(2*i) * b**(2*j) * c*c for (i, j), m in poly.items()
+                for row in m for c in row)
+    check(direct == 16 * coeff, "two-circle Parseval")
+
+
+def ordered_paths():
+    # A first measurement with different angles on two summands. The
+    # second measurement mixes summands inside the actual answer corner.
+    a0 = kron(I2, OBS_Z)
+    a1 = add(kron(proj(I2, OBS_Z, 0), OBS_R), kron(proj(I2, OBS_Z, 1), OBS_X))
+    physical, rows = [], []
+    order_matters = False
+    interference = False
+    for left, right in product(range(2), repeat=2):
+        parent, p1 = step(I4, a0, a1, left, 1)
+        q = proj(I2, OBS_Z, left)
+        b0 = kron(OBS_J if left else OBS_X, q)
+        b1 = kron(OBS_R if left else OBS_J, q)
+        leaf, p2 = step(parent, b0, b1, right, 0)
+        poly = ordered(p2, p1)
+        check(add(*poly.values()) == leaf, "physical nested path at one")
+        physical.append(leaf)
+        order_matters |= poly != ordered(p1, p2)
+        parseval_grid(poly, F(3, 5), F(1, 2))
+        selected = [v for (i, j), v in poly.items() if i <= 1 and j <= 1]
+        m = add(*selected)
+        row = matrix_product(transpose(m), m)
+        rows.append(row)
+        incoherent = add(*(matrix_product(transpose(v), v) for v in selected))
+        interference |= row != incoherent
+    check(add(*physical) == I4 and order_matters and interference,
+          "noncommutation and coherent truncation")
+    check(any(matrix_product(l, r) != matrix_product(r, l) for l in rows for r in rows),
+          "noncommuting rows")
+    terms = []
+    for u in range(4):
+        signed = add(*(matrix_scale((-1)**parity(u & i), row)
+                       for i, row in enumerate(rows)))
+        terms.append(matrix_product(signed, signed))
+    check(matrix_scale(F(1, 4), add(*terms)) == add(*(matrix_product(r, r) for r in rows)),
+          "ordered Walsh cancellation")
+
+
+def hiding_and_openings():
+    # A small, deliberately uneven fiber map. Enumerate all matrix choices,
+    # including the zero map, and keep the true (or default) opening.
+    d, t, a = 5, 2, 1
+    fibers = defaultdict(list)
+    for x in range(1 << d):
+        fibers[int(x % 5 == 0)].append(x)
+    l1 = F(0)
+    extended = F(0)
+    empty = False
+    for fiber in fibers.values():
+        collision = F(0)
+        s = len(fiber)
+        for u in product(range(1 << d), repeat=t):
+            bins = defaultdict(list)
+            for x in fiber:
+                bins[3 ^ binary(u, x)].append(x)
+            collision += sum(F(len(z)**2, s*s) for z in bins.values())
+            for mask in range(1 << t):
+                z = bins[mask]
+                m1, m2 = F(len(z)), F(s, 1 << t)
+                l1 += abs(m1 - m2)
+                if z:
+                    extended += sum(abs(F(1) - m2/len(z)) for _ in z)
+                else:
+                    empty = True
+                    extended += m2
+        check(collision / (1 << (d*t)) - F(1, 1 << t)
+              == (1 - F(1, 1 << t))/s, "fiber collision identity")
+    tv = l1 / (2 << (d*(1+t)))
+    check(l1 == extended and empty, "conditional openings including empty fibers")
+    check(0 < 4 * tv**2 <= F(1 << (a+t), 1 << d), "statistical hiding")
+
+
+def defer_key():
+    # Uniformity of (L,X) at each fixed r. Keep a selective decision and
+    # test the payload replacement with the seed and actual B in the record.
+    n, d = 3, 2
+    Ls = list(product(range(1 << n), repeat=d))
+    for r in range(1 << n):
+        pairs = Counter((l, b ^ binary(l, r)) for l in Ls for b in range(1 << d))
+        check(len(pairs) == len(Ls) << d and set(pairs.values()) == {1},
+              "change of coordinates")
+    for error in range(1, 1 << n):
+        for width in range(1, d+1):
+            good = sum(binary(l[:width], error) == 0 for l in Ls)
+            check(good * (1 << width) == len(Ls), "read check")
+    real, deferred = Counter(), Counter()
+    for r, m, u, l, b in product(range(8), range(2), range(4), Ls, range(4)):
+        x = b ^ binary(l, r)
+        c = x & 1, u, m ^ parity(u & x)
+        ok = (sum(c) + (r & 1)) % 3 == 0
+        real[m, c, (l, b) if ok else None] += 1
+        x = b  # The same loop enumerates an independent uniform X.
+        c = x & 1, u, m ^ parity(u & x)
+        ok = (sum(c) + (r & 1)) % 3 == 0
+        deferred[m, c, (l, x ^ binary(l, r)) if ok else None] += 1
+    check(real == deferred, "stopped and accepted laws")
+    # After replacing Lr by independent uniform, B can be drawn on its own.
+    for x in range(4):
+        check(Counter(x ^ pad for pad in range(4)) == Counter(range(4)),
+              "post-replacement B")
+
+
+def adaptive_labels():
+    # A two-bit primary digest followed by a peer-chosen two-bit question.
+    # Each label pair permits two guesses of a hidden six-bit word.
+    buckets = defaultdict(list)
+    for w in range(64):
+        y0 = ((w >> 2) ^ w) & 3
+        y1 = ((w >> y0) ^ (w >> 4)) & 3
+        buckets[y0, y1].append(w)
+    q = 2
+    hits = sum(min(q, len(bucket)) for bucket in buckets.values())
+    check(0 < hits <= q * 16, "adaptive guesses")
+    # Small variant of a stopped measurement. Conditional bias is one
+    # even though the surviving mass may be tiny.
+    p = F(1, 256)
+    check((abs(p-0) + abs(0-p))/2 == p and p/p == 1, "substate accounting")
+
+
+def gf_mul(x, y):
+    # GF(16), in the binary polynomial basis modulo Z^4 + Z + 1.
+    acc = 0
+    while y:
+        if y & 1:
+            acc ^= x
+        y >>= 1
+        x <<= 1
+        if x & 16:
+            x ^= 19
+    return acc
+
+
+def fingerprint(bits, point):
+    value = 1
+    for bit in reversed(bits):
+        value = gf_mul(value, point) ^ bit
+    return value
+
+
+def private_check():
+    check(all(len({gf_mul(x, y) for y in range(16)}) == 16
+              for x in range(1, 16)), "field permutations")
+    words = [w for n in range(5) for w in product(range(2), repeat=n)]
+    tags = {w: [fingerprint(w, a) for a in range(16)] for w in words}
+    for x, y in combinations(words, 2):
+        count = sum(a == b for a, b in zip(tags[x], tags[y]))
+        check(count <= max(len(x), len(y)), "roots including length changes")
+    x = (0, 0, 1)
+    attempts = [x, (1, 0, 1), (0, 1), (0, 0, 1, 0)]
+    bad = {a for a in range(16) for y in attempts
+           if y != x and tags[x][a] == tags[y][a]}
+    check(len(bad) <= sum(max(len(x), len(y)) for y in attempts if y != x),
+          "first false acceptance")
+
+
+# Tiny protocol fixtures using the same block update. The second matrix
+# can be the all-zero map to model a degenerate self-selected key.
+# Bit strings have one byte per bit in memory. Slots and tuple boundaries
+# below have fixed schemas, with variable data length-delimited by wire().
+WIDTH = 16
+STEP = 240
+SIGLEN = 48
+DIGESTS = 2 * WIDTH
+
+
+def bits(value, size):
+    check(0 <= value < 1 << size, "canonical integer")
+    return tuple(int(c) for c in format(value, "0%db" % size))
+
+
+def flip(x, i=0):
+    return x[:i] + (1-x[i],) + x[i+1:]
+
+
+def wire(x):
+    if isinstance(x, int):
+        return "0" + format(x, "016b")
+    if isinstance(x, bytes):
+        return "10" + format(len(x), "024b") + "".join(format(y, "08b") for y in x)
+    if isinstance(x, tuple):
+        if x and all(isinstance(y, int) and y in (0, 1) for y in x):
+            return "110" + format(len(x), "024b") + "".join(map(str, x))
+        return "111" + format(len(x), "024b") + "".join(wire(y) for y in x)
+    raise TypeError(type(x))
+
+
+def framed(data):
+    return "0" * ((-2*len(data)-1) % STEP) + data + "0" + "1"*len(data)
+
+
+def digest(matrix, data):
+    w = framed(data)
+    state = "0"*WIDTH
+    for j in range(0, len(w), STEP):
+        block = state + w[j:j+STEP]
+        state = format(sum(v for v, bit in zip(matrix, block) if bit == "1")
+                       % (1 << WIDTH), "016b")
+    return tuple(map(int, state))
+
+
+def digest_pair(mats, data):
+    return tuple(digest(a, data) for a in mats)
+
+
+def sign_stage(mats, priv, who, slot, body):
+    indices = digest(mats[who], wire((who, slot, body)))
+    return tuple(priv[who][slot][j][b] for j, b in enumerate(indices))
+
+
+def signature_ok(mats, arrays, who, slot, body, sig, primary_only=False):
+    indices = digest(mats[who], wire((who, slot, body)))
+    if len(sig) != WIDTH:
+        return False
+    for j, (b, z) in enumerate(zip(indices, sig)):
+        if len(z) != SIGLEN or any(x not in (0, 1) for x in z):
+            return False
+        wanted = arrays[who][slot][j][b]
+        got = digest_pair(mats, "".join(map(str, z)))
+        if got[who] != wanted[who] or (not primary_only and got != wanted):
+            return False
+    return True
+
+
+def bitxor(a, b):
+    check(len(a) == len(b), "XOR arity")
+    return tuple(x ^ y for x, y in zip(a, b))
+
+
+def bitmat(rows, x):
+    return tuple(sum(u*v for u, v in zip(row, x)) % 2 for row in rows)
+
+
+def randbits(rng, n):
+    return bits(rng.getrandbits(n), n)
+
+
+def randmat(rng, t, n):
+    return tuple(randbits(rng, n) for _ in range(t))
+
+
+def hash_bits(mats, x):
+    return digest_pair(mats, "".join(map(str, x)))
+
+
+def capsule(rng, mats, payload):
+    # Reduced slot counts, check length and salt overhead.
+    theta = (0, 0, 0, 1, 1, 0, 1, 0)
+    a = randbits(rng, 8)
+    r = tuple(v if j >= 2 and not theta[j] else 0 for j, v in enumerate(a))
+    a1 = tuple(v * b for v, b in zip(a, theta))
+    pi = tuple(0 if j < 2 else (v if theta[j] else 1)
+               for j, v in enumerate(a))
+    d = DIGESTS + len(payload) + 6
+    l = randmat(rng, d, 8)
+    b = randbits(rng, d)
+    u = randmat(rng, len(payload), d)
+    x = bitxor(b, bitmat(l, r))
+    k = theta + a1 + sum(l, ()) + b
+    z = randbits(rng, len(k)+DIGESTS+4)
+    v = randmat(rng, len(k), len(z))
+    commitment = (hash_bits(mats, z), v, bitxor(k, bitmat(v, z)))
+    c = (hash_bits(mats, x), x[:2], u, bitxor(payload, bitmat(u, x)), commitment)
+    return c, (k, z), pi, r
+
+
+def key_ok(mats, c, opening, pi):
+    k, z = opening
+    h, v, y = c[4]
+    if len(z) != len(v[0]) or len(k) != len(v) or hash_bits(mats, z) != h:
+        return False
+    if bitxor(k, bitmat(v, z)) != y:
+        return False
+    th, a1 = k[:8], k[8:16]
+    return (len(pi) == 8 and th[:2] == pi[:2] == (0, 0)
+            and 0 < sum(th) < 6
+            and a1 == tuple(bit*t for bit, t in zip(pi, th)))
+
+
+def read(mats, c, opening, r):
+    k = opening[0]
+    d = len(c[2][0])
+    l = tuple(k[16+8*i:24+8*i] for i in range(d))
+    x = bitxor(k[-d:], bitmat(l, r))
+    if x[:2] != c[1] or hash_bits(mats, x) != c[0]:
+        return None
+    return bitxor(c[3], bitmat(c[2], x))
+
+
+def accepts(root, rec):
+    # ERASE/ERASE transcript on the toy fixed-format domain below.
+    body, sigs = rec
+    start, responses, openings = body
+    header, header_sigs = start
+    context, mats, arrays, ciphertexts = header
+    who = root[0]
+    if (mats[who], tuple(tuple(tuple(v[who] for v in pair) for pair in slot)
+                         for slot in arrays[who])) != root[1:]:
+        return False
+    if not context or len(sigs) != 2:
+        return False
+    for i in (0, 1):
+        if not signature_ok(mats, arrays, i, 0, header, header_sigs[i]):
+            return False
+        (command, pi), sig = responses[i]
+        if command != b"erase" or not signature_ok(
+                mats, arrays, 1-i, 1, (start, i, (command, pi)), sig):
+            return False
+        if not key_ok(mats, ciphertexts[i], openings[i], pi):
+            return False
+        if not signature_ok(mats, arrays, i, 2, body, sigs[i]):
+            return False
+    return True
+
+
+def protocol_fixture(bad_role):
+    rng = Random(2031 + bad_role)
+    parties = (0, 1)
+    mats = tuple(tuple(0 if i == bad_role else rng.getrandbits(WIDTH)
+                       for _ in range(WIDTH + STEP)) for i in parties)
+    priv = tuple(tuple(tuple(tuple(randbits(rng, SIGLEN) for _ in parties)
+                             for _ in range(WIDTH)) for _ in range(3))
+                 for _ in parties)
+    arrays = tuple(tuple(tuple(tuple(hash_bits(mats, v) for v in pair)
+                               for pair in slot) for slot in key) for key in priv)
+    honest = 1 - bad_role
+    primary = tuple(tuple(tuple(h[honest] for h in pair)
+                          for pair in slot) for slot in arrays[honest])
+    root = honest, mats[honest], primary
+    msgs = ((1, 0, 0), (0, 1, 1, 1))
+    caps = [capsule(rng, mats, msg) for msg in msgs]
+    ciphertexts, opens, words, data = map(tuple, zip(*caps))
+    for i in parties:
+        check(read(mats, ciphertexts[i], opens[i], data[i]) == msgs[i],
+              "same key on READ")
+        check(key_ok(mats, ciphertexts[i], opens[i], words[i]), "opening")
+        check(not key_ok(mats, ciphertexts[i], opens[i], flip(words[i], 3)),
+              "tested bit changed")
+        check(key_ok(mats, ciphertexts[i], opens[i], flip(words[i], 2)),
+              "raw proof alone leaves a free position")
+    header = (b"example/1", mats, arrays, ciphertexts)
+    head_sigs = tuple(sign_stage(mats, priv, i, 0, header) for i in parties)
+    start = header, head_sigs
+    ds = tuple((b"erase", pi) for pi in words)
+    responses = tuple((ds[i], sign_stage(mats, priv, 1-i, 1, (start, i, ds[i])))
+                      for i in parties)
+    body = (start, responses, opens)
+    sigs = tuple(sign_stage(mats, priv, i, 2, body) for i in parties)
+    check(accepts(root, (body, sigs)), "two-way receipt")
+    # The last signature is outside the signed body. Change a bit of
+    # the malicious signer's own signature with a degenerate primary.
+    alt = (flip(sigs[bad_role][0]),) + sigs[bad_role][1:]
+    check(signature_ok(mats, arrays, bad_role, 2, body, alt, True),
+          "primary check alone")
+    changed = tuple(alt if i == bad_role else sigs[i] for i in parties)
+    check(not accepts(root, (body, changed)), "secondary lock on last signature")
+    # Change an unchecked word position and regenerate the peer's own
+    # response. The remaining final endorsement must still bind it.
+    i = honest
+    altered = (b"erase", flip(words[i], 2))
+    new = (altered, sign_stage(mats, priv, bad_role, 1, (start, i, altered)))
+    alt_responses = tuple(new if a == i else responses[a] for a in parties)
+    bad_body = start, alt_responses, opens
+    check(not accepts(root, (bad_body, sigs)), "signed body includes full word")
+    bad_header = (b"example/2",) + header[1:]
+    check(not accepts(root, (((bad_header, head_sigs), responses, opens), sigs)),
+          "session substitution")
+    bad_d = ((b"read", ()), responses[0][1])
+    check(not accepts(root, ((start, (bad_d, responses[1]), opens), sigs)),
+          "command substitution")
+    for bad_open in [(flip(opens[0][0]), opens[0][1]),
+                     (opens[0][0], flip(opens[0][1]))]:
+        check(not accepts(root, ((start, responses, (bad_open, opens[1])), sigs)),
+              "opening substitution")
+    check(not accepts(root, (body, sigs[:1])), "missing signature")
+
+
+def bilateral():
+    frames = [framed(format(x, "b")) for x in range(40)]
+    frames += [framed("0"*i) for i in (0, 50, 119, 120, 500)]
+    for x, y in combinations(frames, 2):
+        check(not x.endswith(y) and not y.endswith(x), "suffix-free digests")
+    for bad_role in (0, 1):
+        protocol_fixture(bad_role)
+
+
 def main():
     checks = (
         (test_directional_margins, "directional setup, row, audit and privacy budgets"),
@@ -1615,8 +2188,18 @@ def main():
         (test_quantum_program, "two coherent requests and Bell contraction normalization"),
         (test_routing_audit, "two-receiver routing audit and directional row sums"),
         (test_flip_tree, "history-dependent exchanges and orthogonality at fixed data"),
-        (test_flip_filter, "Walsh multiplier, paired signs and inherited PW (50) at sample lengths"),
+        (test_flip_filter, "Walsh multiplier, paired signs and PW (50) at sample lengths"),
+        (constants, "bilateral lengths, CHSH margins and modular interval counts"),
+        (slot_bounds, "rational reflections, compression and ideal correlations"),
+        (ordered_paths, "ordered two-slot paths, Parseval and Walsh cancellation"),
+        (hiding_and_openings, "unequal fibers, hiding and conditional openings"),
+        (defer_key, "affine key law, selective stops and projected READ check"),
+        (adaptive_labels, "adaptive digest labels and rare-event masses"),
+        (private_check, "private fingerprint, unequal lengths and first false acceptance"),
+        (bilateral, "bilateral receipts, both signer roles and exact record checks"),
     )
+    if len(checks) != 46 or len({fn for fn, _ in checks}) != len(checks):
+        raise RuntimeError("Expected exactly 46 distinct finite check groups.")
     if not __debug__:
         raise RuntimeError("Run with assertions enabled.")
     for check, name in checks:
@@ -1627,4 +2210,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
