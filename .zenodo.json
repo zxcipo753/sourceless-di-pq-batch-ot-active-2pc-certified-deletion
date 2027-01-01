@@ -1,8 +1,8 @@
 {
-  "title": "Sourceless Device-Independent Post-Quantum Batch Oblivious Transfer, Active Two-Party Computation, and Bilateral Non-Malleable Certified Deletion in General Operator Algebras",
+  "title": "Sourceless Device-Independent Post-Quantum Batch Oblivious Transfer, Active Two-Party and Multiparty Computation, and Bilateral Non-Malleable Certified Deletion in General Operator Algebras",
   "upload_type": "publication",
   "publication_type": "preprint",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "publication_date": "2027-01-01",
   "creators": [
     {
@@ -14,7 +14,7 @@
       "orcid": "0009-0008-3096-1669"
     }
   ],
-  "description": "First released on 2027-01-01 (v1 DOI: 10.5281/zenodo.25856595); v1.1.0 integrates bilateral certified deletion with publicly verifiable non-malleable classical transcripts and tight impossibility bounds.\n\nWe construct device-independent batch oblivious transfer of strings from an untrusted quantum source. One offline batch supports active two-party computation with abort. A dimension-free entropy inequality limits bilateral everlasting privacy at successful delivery. In a separate protocol the receiver may certify erasure of both alternatives before delivery and then receive the actual decryption material.\n\nFor one directed message or two in opposite directions, each holder can choose independently to read or erase. A public reader checks the exact classical record relative to an authentic verification key of the participant whose endorsement is asserted. Integrity assumes plain decisional learning with errors through the tested presentation, with no registration authority or trusted public setup. Statistical privacy at an honest issuer’s erasure decision allows arbitrary normal processing in commuting von Neumann algebras without finite-dimensional or tracial approximation. Either party can check its own completed record after unbounded computation with O(λ) private bits. Two tight bounds explain why public data alone cannot establish identity without an authentic key or identify the actual record from a fixed preliminary key shared by multiple possible histories.",
+  "description": "First released on 2027-01-01 (v1 DOI: 10.5281/zenodo.25856595).\n\nWe construct sourceless device-independent batch oblivious transfer of strings and active two-party computation with abort. Simulation is statistical against a receiver efficient through certification and computational against a corrupt sender. A dimension-free entropy bound limits bilateral everlasting privacy at delivery. A separate protocol permits erasure of both alternatives before delivery.\n\nIn bilateral non-malleable certified deletion, each holder can read or erase independently. Privacy at an honest issuer's erasure decision is statistical, including the true opening. A public reader with an authentic verification key can check the exact classical transcript. Each participant can later recognize its own completed record with a short private fingerprint.\n\nFor k >= 3 parties we construct active multiparty computation in the commuting-operator model, including type III von Neumann algebras. Any static coalition of at most k - 1 parties may selectively suppress honest output lists in one stand-alone execution. Joint secret pads protect honest links, and a statistical straight-line compiler uses pairwise bit oblivious transfer. On authenticated public links with rushing, the plain-model simulator uses bounded Watrous rewinding only for one-bit classical coin flips. No laboratory is rewound. One additional global synchronous exchange gives fully straight-line simulation. A lower bound covers universal forward black-box simulation with only ordinary receiver interfaces. The multiparty result does not claim multiparty certified deletion.\n\nComputational comparisons, including public receipt integrity through the tested presentation, assume decisional learning with errors against nonuniform polynomial-size quantum circuits with arbitrary polynomial-qubit advice independent of each fresh instance.",
   "keywords": [
     "device-independent quantum cryptography",
     "post-quantum cryptography",
@@ -24,7 +24,11 @@
     "transcript non-malleability",
     "everlasting security",
     "two-party computation",
-    "von Neumann algebras"
+    "von Neumann algebras",
+    "active multiparty computation",
+    "dishonest majority",
+    "commuting-operator model",
+    "quantum rewinding"
   ],
   "language": "eng",
   "license": "cc-by-4.0",

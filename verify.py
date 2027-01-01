@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Exact finite checks for transfer, two-party computation and certified deletion.
+"""Finite checks for oblivious transfer, certified deletion and active computation.
+
+Run with python3 -I -B -W error verify.py. The two-party and multiparty
+checks share a runner. They test examples and identities at finite sizes.
 
 Python 3.8+ with assertions enabled. All inputs are local constants or samples
 from explicitly seeded private generators. Only the standard library is used.
@@ -2149,6 +2152,845 @@ def bilateral():
         protocol_fixture(bad_role)
 
 
+# Multiparty protocols and simulation bounds
+MPC_CHECKS = []
+
+
+def mpc_check(function):
+    MPC_CHECKS.append(function)
+    return function
+
+
+def words(n):
+    return product((0, 1), repeat=n)
+
+
+def mpc_parity(n):
+    return bin(n).count("1") % 2
+
+
+def xor_bits(xs):
+    return sum(xs) % 2
+
+
+def add_bits(x, y):
+    assert len(x) == len(y)
+    return tuple(a ^ b for a, b in zip(x, y))
+
+
+def uniform(histogram, size):
+    assert len(histogram) == size and len(set(histogram.values())) == 1
+
+
+def identity(n):
+    return tuple(tuple(int(i == j) for j in range(n)) for i in range(n))
+
+
+def mpc_transpose(a):
+    return tuple(zip(*a))
+
+
+def dot(a, b):
+    assert len(a) == len(b)
+    return sum(x * y for x, y in zip(a, b))
+
+
+def mm(a, b):
+    bt = mpc_transpose(b)
+    return tuple(tuple(dot(row, col) for col in bt) for row in a)
+
+
+def mpc_scale(c, a):
+    return tuple(tuple(c * x for x in row) for row in a)
+
+
+def mpc_plus(a, b):
+    assert len(a) == len(b) and len(a[0]) == len(b[0])
+    return tuple(tuple(x + y for x, y in zip(s, t)) for s, t in zip(a, b))
+
+
+def minus(a, b):
+    return mpc_plus(a, mpc_scale(-1, b))
+
+
+def mpc_kron(a, b):
+    return tuple(tuple(x * y for x in ar for y in br) for ar in a for br in b)
+
+
+def trace(a):
+    return sum(a[i][i] for i in range(len(a)))
+
+
+def quadratic(x, a):
+    return dot(x, [dot(row, x) for row in a])
+
+
+@mpc_check
+def square_lines_and_chsh():
+    i, x, z = identity(2), ((0, 1), (1, 0)), ((1, 0), (0, -1))
+    xz = mm(x, z)
+    # Y times Y as a tensor is real since Y = i XZ.
+    grid = ((mpc_kron(x, i), mpc_kron(i, x), mpc_kron(x, x)),
+            (mpc_kron(i, z), mpc_kron(z, i), mpc_kron(z, z)),
+            (mpc_kron(x, z), mpc_kron(z, x), mpc_scale(-1, mpc_kron(xz, xz))))
+    for number, line in enumerate(grid + mpc_transpose(grid)):
+        p = identity(4)
+        for a in line:
+            assert mpc_transpose(a) == a and mm(a, a) == identity(4)
+            assert all(mm(a, b) == mm(b, a) for b in line)
+            p = mm(p, a)
+        assert p == mpc_scale(-1 if number == 5 else 1, identity(4))
+    for a in (o for row in grid for o in row):
+        bell = tuple(int(j % 5 == 0) for j in range(16))
+        assert quadratic(bell, mpc_kron(a, mpc_transpose(a))) == 4
+    a, b = grid[0][0], grid[1][1]
+    assert mm(a, b) == mpc_scale(-1, mm(b, a))
+    for sign in (1, -1):
+        rot = mpc_plus(a, mpc_scale(sign, b))
+        assert mm(rot, rot) == mpc_scale(2, identity(4))
+    for j in range(6):
+        n = 1 << j
+        walsh = tuple(tuple((-1) ** mpc_parity(x & y) for y in range(n))
+                      for x in range(n))
+        assert mm(walsh, mpc_transpose(walsh)) == mpc_scale(n, identity(n))
+    assert (8 * F(27, 32) - 4) ** 2 < 8
+    assert F(4, (171 * 9) ** 2) > F(1, 10**6)
+
+
+@mpc_check
+def commutant_split_and_gram():
+    # The nontracial vector is vec(D), with no normalization to unit mass.
+    d = ((F(1, 4), 0), (0, F(4, 9)))
+    root = ((F(1, 2), 0), (0, F(2, 3)))
+    assert mm(root, root) == d
+    c1 = mpc_scale(F(1, 3), ((1, 0), (0, 0)))
+    c2 = mpc_scale(F(1, 6), ((1, 1), (1, 1)))
+    cs = (c1, c2, minus(identity(2), mpc_plus(c1, c2)))
+    assert mm(c1, c2) != mm(c2, c1)
+    for a in cs:
+        assert a[0][0] >= 0 and a[1][1] >= 0
+        assert a[0][0] * a[1][1] >= a[1][0] ** 2
+    fs = [mm(root, mm(a, root)) for a in cs]
+    states = [mm(d, mm(a, d)) for a in cs]
+    gram = [[trace(mm(a, b)) for b in fs] for a in fs]
+    for j, k in product(range(3), repeat=2):
+        assert gram[j][k] == trace(mm(states[j], cs[k])) >= 0
+    p = trace(mm(d, d))
+    assert 0 < p < 1 and sum(map(sum, gram)) == p
+    # Every cyclicly shifted sum is at most the diagonal weight.
+    assert all(sum(row[(j + t) % 3] for j, row in enumerate(gram)) <= trace(gram)
+               for t in range(3))
+    # Isometric column for two rationally diagonalized positive contractions.
+    u = mpc_scale(F(1, 5), ((3, -4), (4, 3)))
+    roots = [mm(u, mm(mpc_scale(F(1, 5), r), mpc_transpose(u)))
+             for r in (((3, 0), (0, 4)), ((4, 0), (0, 3)))]
+    assert mpc_plus(*(mm(a, a) for a in roots)) == identity(2)
+    for a in roots:
+        assert mm(mpc_kron(a, identity(2)), mpc_kron(identity(2), c2)) == mpc_kron(a, c2)
+
+
+@mpc_check
+def noncommuting_resampling():
+    # Effects at each port do not commute. Different ports do.
+    p = ((1, 0), (0, 0))
+    q = mpc_scale(F(1, 25), ((9, 12), (12, 16)))
+    assert mm(p, q) != mm(q, p)
+    variants = (p, q, minus(identity(2), p), minus(identity(2), q))
+    witnessed_strict = False
+    for a, b, c, d in product(variants, repeat=4):
+        together = mpc_scale(F(1, 2), mpc_plus(mpc_kron(a, c), mpc_kron(b, d)))
+        apart = mpc_scale(F(1, 4), mpc_kron(mpc_plus(a, b), mpc_plus(c, d)))
+        for psi in ((1, 2, 3, -1), (1, 0, 0, 1), (0, 0, 0, 0)):
+            lhs = quadratic(psi, together) ** 2
+            rhs = dot(psi, psi) * quadratic(psi, apart)
+            assert lhs <= rhs
+            witnessed_strict |= lhs < rhs
+    assert witnessed_strict
+    # Two resamplings on full two-coordinate questions with cross-coordinate answers.
+    for f, g in product(range(4), repeat=2):
+        data = []
+        for x, y in product(range(4), repeat=2):
+            a = ((2 * x + x // 2) & 3) ^ f
+            b = ((3 * y) & 3) ^ g
+            data.append((x, y, a, b))
+        guess = lambda x, y: (x + 2 * y) & 3
+        p0 = F(sum(a == b == guess(x, y) for x, y, a, b in data), 16)
+        for shown in range(4):
+            first = second = 0
+            for x, y, a, b in data:
+                if a != b:
+                    continue
+                for xx in range(4):
+                    xr = (x & shown) | (xx & (3 ^ shown))
+                    first += (guess(xr, y) ^ b) & shown == 0
+                    for yy in range(4):
+                        yr = (y & shown) | (yy & (3 ^ shown))
+                        second += (guess(xr, yr) ^ a) & shown == 0
+            assert F(first, 64) >= p0 ** 2
+            assert F(second, 256) >= F(first, 64) ** 2
+
+
+@mpc_check
+def repetition_and_budget():
+    delta = F(1, 10**6)
+    gamma = F(1, 10**11) * delta**2 / 33
+    c = gamma * delta / 512
+    assert 72**2 * F(48, 10**11) < F(1, 64**2)
+    assert F(1, 3) + F(2, 3) * F(1, 4) == F(1, 2)
+    assert F(2, 3) * F(3, 4) == F(1, 2)
+    # Enumerate all scalar restrictions on three independent bits.
+    alphabet = tuple(words(3))
+    for mask in range(256):
+        retained = [x for j, x in enumerate(alphabet) if mask & (1 << j)]
+        mass = F(len(retained), 8)
+        lengths = [abs(F(2 * sum(x[i] for x in retained), 8) - mass)
+                   for i in range(3)]
+        # ln(1/p) >= 1-p for 0<p<=1.
+        assert dot(lengths, lengths) <= 24 * mass**2 * (1 - mass)
+    for k, b, lam in product((3, 4, 17, 101), (1, 100, 10**12), (1, 3, 128)):
+        edges = comb(k, 2)
+        r = b + 2 * lam + 4
+        j0 = edges * (4 * lam**2 + 4 * lam + 32)
+        v = 16 * (2 * r + edges * (b + 1) + j0 + b + 2 * lam + 1) / c
+        s = -(-v.numerator // v.denominator)
+        j1 = edges * (b + 1) * s
+        assert s >= r and s * s >= max(lam**2, 2 / gamma)
+        assert c * s**2 >= 2 * s * r + j0 + j1 + b + 2 * lam
+
+
+def mat_vec(rows, v):
+    return sum(mpc_parity(a & v) << j for j, a in enumerate(rows))
+
+
+def row_image(rows, r):
+    acc = 0
+    for j, a in enumerate(rows):
+        if r & (1 << j):
+            acc ^= a
+    return acc
+
+
+def binary_rank(rows):
+    pivots = {}
+    for val in rows:
+        while val:
+            j = val.bit_length()
+            if j not in pivots:
+                pivots[j] = val
+                break
+            val ^= pivots[j]
+    return len(pivots)
+
+
+@mpc_check
+def bilinear_hash_and_low_rank_count():
+    s, b = 3, 2
+    field = range(1 << s)
+    seeds = tuple(product(field, repeat=b))
+    ranks = Counter()
+    for x in product(field, repeat=s):
+        rank = binary_rank(x)
+        ranks[rank] += 1
+        hits = 0
+        xv = [mat_vec(x, v) for v in field]
+        for r in seeds:
+            rx = tuple(row_image(x, a) for a in r)
+            for v in field:
+                left, right = mat_vec(rx, v), mat_vec(r, xv[v])
+                assert left == right
+                hits += left == 0
+        assert F(hits, len(seeds) * len(field)) == F(1, 4) + F(3, 4 * 2**rank)
+    assert ranks == {0: 1, 1: 49, 2: 294, 3: 168}
+    for r in range(1, s + 1):
+        assert sum(ranks[j] for j in range(r)) <= 2 ** (2 * s * r)
+    # A rank-one difference has excessive collision probability.
+    assert F(1, 4) + F(3, 8) == F(5, 8)
+    # A fresh tag on any nonzero binary difference.
+    for diff in range(1, 8):
+        assert sum(mat_vec(m, diff) == 0 for m in seeds) == 16
+
+
+
+@mpc_check
+def majority_and_affine_openings():
+    for m in (3, 6, 9):
+        for choices in words(m):
+            assigned = int(2 * sum(choices) > m)
+            missing = sum(x == assigned for x in choices)
+            assert missing >= (m + 1) // 2
+    # Each unspent histogram obtained by spending at most 1/8.
+    ps = set()
+    for total in (8, 16, 24):
+        for errors in range(total // 2 + 1):
+            for spent in range(total // 8 + 1):
+                for spent_bad in range(min(spent, errors) + 1):
+                    ps.add(F(errors - spent_bad, total - spent))
+    assert min(ps) == 0 and max(ps) == F(4, 7)
+    lo, hi = F(1), F(1)
+    for _ in range(12):
+        ends = [z * (1 - 2 * p) for z in (lo, hi) for p in ps]
+        lo, hi = min(ends), max(ends)
+        assert (1 + lo) / 2 >= F(3, 7)
+        assert 1 - (1 + lo) / 4 <= F(11, 14)
+    # Both possible challenges, including a verifier picking from the sums.
+    for n in range(1, 6):
+        for rule in range(16):
+            reps = {}
+            for x in words(n):
+                view = Counter()
+                for left in words(n):
+                    right = add_bits(left, x)
+                    sums = (xor_bits(left), xor_bits(right))
+                    side = (rule >> (2 * sums[0] + sums[1])) & 1
+                    opened = (left, right)[side]
+                    assert xor_bits(opened) == sums[side]
+                    view[sums, side, opened] += 1
+                assert reps.setdefault(xor_bits(x), view) == view
+
+
+@mpc_check
+def cross_verifier_consistency():
+    for lam in range(1, 5):
+        masks = tuple(words(lam))
+        for x, y in words(2):
+            for first, second in product(masks, repeat=2):
+                agree = []
+                for c in masks:
+                    a = add_bits(first, tuple(b * x for b in c))
+                    b = add_bits(second, tuple(bit * y for bit in c))
+                    if a == b:
+                        agree.append(c)
+                if x != y:
+                    assert agree == [add_bits(first, second)]
+                else:
+                    assert len(agree) == (1 << lam if first == second else 0)
+        # Adaptive challenges see a fresh mask at every step.
+        for x in (0, 1):
+            hist = Counter()
+            for y in masks:
+                prev = 0
+                response = []
+                for j, a in enumerate(y):
+                    c = (prev + j + 1) & 1
+                    prev = a ^ (c * x)
+                    response.append(prev)
+                hist[tuple(response)] += 1
+            uniform(hist, 1 << lam)
+    ideal = {(0, 0), (1, 1)}
+    assert set(words(2)) - ideal == {(0, 1), (1, 0)}
+
+
+@mpc_check
+def local_product_and_sampling():
+    for x, y, w, a, b, f in words(6):
+        alpha, beta = x ^ a, y ^ b
+        claim = w ^ f ^ (beta * a) ^ (alpha * b) ^ (alpha * beta)
+        assert claim == w ^ f ^ (x * y) ^ (a * b)
+        assert not (f == a * b and claim == 0 and w != x * y)
+    for p, d, z0, z1 in words(4):
+        if (p, p ^ d) == (z0, z1):
+            continue
+        fail = sum(flag and (z0, z1)[v] != p ^ (d * v)
+                   for flag, v in words(2))
+        assert fail >= 1
+    for j, w, v, t in words(4):
+        if (j, w) == (v, t):
+            continue
+        fail = sum(flag and t != (w if j == v else other)
+                   for flag, other in words(2))
+        assert fail >= 1
+    assert (0 ^ 1 ^ (0 * 0)) == 1  # both-corrupt false declaration
+    # Exact mass with four independently tested defects. Refusals remove mass.
+    for d in range(1, 6):
+        passes = stops = 0
+        for w in words(2 * d):
+            ok = all(not (w[i] and w[d + i]) for i in range(d))
+            passes += ok
+            stops += ok and w[0] == 0
+        assert stops <= passes == 3**d
+
+
+def corr(p, d, v):
+    return p, d, v, p ^ (d * v)
+
+
+def err(a):
+    p, d, v, t = a
+    return p ^ t ^ (d * v)
+
+
+def block(a, b):
+    p0, d0, v0, t0 = a
+    p, d, v, t = b
+    delta, gamma = d0 ^ d, v0 ^ v
+    return delta, gamma, p0 ^ p ^ gamma * d0, t0 ^ t ^ delta * v
+
+
+def combine(grid):
+    """Equation (M12) on a two-by-two array, including the public openings."""
+    rows, opened = [], []
+    for left, right in (grid[:2], grid[2:]):
+        p, d, v, t = left
+        pp, dd, vv, tt = right
+        delta = d ^ dd
+        opened.append(delta)
+        rows.append((p ^ pp, d, v ^ vv, t ^ tt ^ delta * vv))
+        assert err(rows[-1]) == 0
+    p, d, v, t = rows[0]
+    pp, dd, vv, tt = rows[1]
+    gamma = v ^ vv
+    opened.append(gamma)
+    result = p ^ pp ^ gamma * dd, d ^ dd, v, t ^ tt
+    assert not err(result)
+    return tuple(opened), result
+
+
+@mpc_check
+def block_comparison_and_anchor_secrecy():
+    clean = tuple(corr(*z) for z in words(3))
+    for a, b in product(words(4), repeat=2):
+        _, _, p, q = block(a, b)
+        assert p ^ q == err(a) ^ err(b)
+        if not err(b) and p == q:
+            assert not err(a)
+    full, against_a, against_b = (defaultdict(Counter) for _ in range(3))
+    for a, b in product(clean, repeat=2):
+        view = block(a, b)
+        full[view][a[:3]] += 1
+        against_a[view, a[:2], b[:2]][a[2]] += 1
+        against_b[view, a[2:], b[2:]][a[1]] += 1
+    for hist in full.values():
+        uniform(hist, 8)
+    for hist in list(against_a.values()) + list(against_b.values()):
+        uniform(hist, 2)
+
+
+@mpc_check
+def combine_with_one_exposed_block():
+    clean = tuple(corr(*z) for z in words(3))
+    full = defaultdict(Counter)
+    for grid in product(clean, repeat=4):
+        msg, z = combine(grid)
+        full[msg][z[:3]] += 1
+    for hist in full.values():
+        uniform(hist, 8)
+    # Hold corrupt data and one entire marked block fixed at arbitrary values.
+    # By linearity, testing all clean masks for each fixed view is exact here.
+    for role in ("A", "B"):
+        for ix in range(4):
+            views = defaultdict(Counter)
+            for grid in product(clean, repeat=4):
+                msg, z = combine(grid)
+                if role == "A":
+                    known = tuple(g[:2] for g in grid)
+                    hidden = z[2]
+                else:
+                    known = tuple(g[2:] for g in grid)
+                    hidden = z[1]
+                views[known, grid[ix], msg][hidden] += 1
+            for hist in views.values():
+                uniform(hist, 2)
+
+
+def use(a, x, y):
+    p, d, v, t = a
+    alpha, beta = x ^ d, y ^ v
+    return p ^ beta * d ^ alpha * beta, t ^ alpha * v
+
+
+@mpc_check
+def ordered_products_and_circuits():
+    for p, d, v, x, y in words(5):
+        left, right = use(corr(p, d, v), x, y)
+        assert left ^ right == x * y
+        if not (x or y):
+            assert left == right == p
+    for k in (3, 4, 5):
+        for x, y in product(words(k), repeat=2):
+            z = [a * b for a, b in zip(x, y)]
+            for i, j in product(range(k), repeat=2):
+                if i == j:
+                    continue
+                p, d, v = (i + j) % 2, i % 2, (i + j + x[0]) % 2
+                first, second = use(corr(p, d, v), x[i], y[j])
+                z[i] ^= first
+                z[j] ^= second
+            assert xor_bits(z) == xor_bits(x) * xor_bits(y)
+            assert xor_bits(add_bits(z, z)) == 0
+            assert xor_bits(add_bits(x, z)) == xor_bits(x) ^ xor_bits(z)
+
+
+@mpc_check
+def output_refresh_all_coalitions():
+    for k in (3, 4, 5):
+        for honest_mask in range(1, 1 << k):
+            honest = tuple(i for i in range(k) if honest_mask & (1 << i))
+            edges = tuple(combinations(honest, 2))
+            h = len(honest)
+            hist = Counter()
+            for tags in words(len(edges)):
+                add = 0
+                for t, (i, j) in zip(tags, edges):
+                    add ^= t * ((1 << i) ^ (1 << j))
+                assert mpc_parity(add) == 0
+                hist[add] += 1
+            uniform(hist, 1 << (h - 1))
+            for owner in honest:
+                masked = Counter()
+                for value, count in hist.items():
+                    for bit in (0, 1):
+                        masked[value ^ (bit << owner)] += count
+                uniform(masked, 1 << h)
+            for raw in range(1 << k):
+                shifted = {z ^ (raw & honest_mask) for z in hist}
+                assert len(shifted) == 1 << (h - 1)
+                assert all(mpc_parity(s) == mpc_parity(raw & honest_mask) for s in shifted)
+
+
+@mpc_check
+def guards_and_selective_delivery():
+    # Two honest recipients. The corrupt public speaker can equivocate on
+    # messages, echoes and the guard. Honest echoes always arrive.
+    for a, b, ea, eb, ra, rb, na, nb in words(8):
+        accepted = (ra and a == b == ea, rb and b == a == eb)
+        next_guard = tuple(all(accepted) and flag for flag in (na, nb))
+        if any(next_guard):
+            assert a == b and all(accepted)
+        if a != b:
+            assert not any(accepted)
+    # One active party missing readiness kills everyone's next live action.
+    for flags in words(4):
+        if not all(flags):
+            assert not any(all(flags) and z for z in (0, 1))
+
+
+@mpc_check
+def online_ot_and_reversal():
+    for r0, r1, v, x0, x1, y in words(6):
+        r, x = (r0, r1), (x0, x1)
+        e = y ^ v
+        z = tuple(x[j] ^ r[j ^ e] for j in range(2))
+        assert z[y] ^ r[v] == x[y]
+        assert tuple(z[j] ^ r[j ^ e] for j in range(2)) == x
+        assert v ^ e == y
+    for a, b0, b1, s in words(4):
+        j = b0 ^ b1
+        w = s ^ a * j
+        assert s ^ (w ^ b0) == (b0, b1)[a]
+    for s0, s1, b0, b1 in words(4):
+        assert (s0, s1)[b0 ^ b1] ^ b0 == s0 ^ (b0, b1)[s0 ^ s1]
+    for a, j, w, z in words(4):
+        s = w ^ (a * j)
+        assert (w ^ z, w ^ z ^ j)[a] == s ^ z
+    for v, e, ybit in words(3):
+        h = Counter()
+        for remote, unseen in words(2):
+            pads = (remote, unseen) if v == 0 else (unseen, remote)
+            h[remote, ybit ^ pads[1 ^ v]] += 1
+        uniform(h, 4)
+
+
+
+def centered(x, q):
+    return min(x % q, (-x) % q)
+
+
+def marked(x, q, k):
+    return any(16 * k * centered(j * x, q) < q for j in range(1, k, 2))
+
+
+@mpc_check
+def short_relation_and_rounding():
+    for q, k in ((64, 3), (256, 8), (1024, 16), (4096, 64)):
+        flags = tuple(marked(x, q, k) for x in range(q))
+        assert any(flags) and not all(flags)
+        for x in range(q):
+            assert not (flags[x] and flags[(q // 2 - x) % q])
+    q = 32
+    top = ((1, 2, 4), (7, 5, 6), (3, 11, 9))
+    for a in words(3):
+        h = tuple(-x for x in a) + (1,)
+        last = tuple((dot(a, col) + (q // 2 if j == 2 else 0)) % q
+                     for j, col in enumerate(mpc_transpose(top)))
+        mat = top + (last,)
+        assert tuple(dot(h, col) % q for col in mpc_transpose(mat)) == (0, 0, q // 2)
+        c = mpc_transpose(mat)[-1]
+        for b0 in words(4):
+            b1 = tuple((b - x) % q for b, x in zip(c, b0))
+            assert (dot(h, b0) + dot(h, b1)) % q == q // 2
+    for bit in (0, 1):
+        for err0 in range(-q // 8 + 1, q // 8):
+            for z in range(q // 8):
+                n = (q // 2 * bit + err0 + z) % q
+                assert int(centered(n - q // 2, q) < centered(n, q)) == bit
+
+
+@mpc_check
+def subset_second_moment_and_late_seed():
+    # Augmented rows including the translated last entry. Non-prime modulus.
+    q, n = 4, 3
+    u = q * q
+    sum_sq = 0
+    for entries in product(range(q), repeat=2 * n):
+        first, second = entries[:n], entries[n:]
+        hist = Counter((dot(a, first) % q, (dot(a, second) + q // 2) % q)
+                       for a in words(n))
+        sum_sq += dot(tuple(hist.values()), tuple(hist.values()))
+    assert F(sum_sq, u**n * 4**n) - F(1, u) == (1 - F(1, u)) / 2**n
+    # One selected column is kept fixed. The two worlds have the same joint
+    # histogram, even after a nonconstant prefix-dependent stop.
+    for v in (0, 1):
+        for bv in product(range(q), repeat=2):
+            real, late = Counter(), Counter()
+            for c in product(range(q), repeat=2):
+                other = tuple((x - y) % q for x, y in zip(c, bv))
+                b0, b1 = (other, bv) if v else (bv, other)
+                real[c, b0, b1, int(c[0] == b0[1])] += 1
+            for other in product(range(q), repeat=2):
+                c = tuple((x + y) % q for x, y in zip(bv, other))
+                b0, b1 = (other, bv) if v else (bv, other)
+                late[c, b0, b1, int(c[0] == b0[1])] += 1
+            assert real == late
+    for old in words(4):
+        hist = Counter()
+        for target in words(4):
+            reply = add_bits(old, target)
+            assert add_bits(old, reply) == target
+            hist[reply] += 1
+        uniform(hist, 16)
+
+
+def convolve(c, d, q):
+    r = Counter()
+    for (a, b), w in c.items():
+        for (u, v), t in d.items():
+            r[(a + u) % q, (b + v) % q] += w * t
+    return r
+
+
+@mpc_check
+def conditional_ciphertext_convolution():
+    # Small integer arrays. Retain u, including its correlation with w.
+    q, big, width = 8, 5, 3
+    for a, b0, b1 in ((1, 0, 3), (2, 3, 4), (5, 1, 5)):
+        single = Counter()
+        shifted = Counter()
+        for r, s in product(range(big), repeat=2):
+            single[a * (r + s) % q, (b0 * r + b1 * s) % q] += 1
+            shifted[a * (r + s) % q, (b0 * (r - 1) + b1 * (s + 1)) % q] += 1
+        assert shifted == Counter({(u, (w - b0 + b1) % q): mass
+                                   for (u, w), mass in single.items()})
+        distance = sum(abs(single[x] - shifted[x]) for x in single.keys() | shifted.keys())
+        assert F(distance, big**2) <= F(4, big)
+        smudge = Counter((0, z) for z in range(width))
+        once = convolve(single, smudge, q)
+        twice = convolve(once, once, q)
+        direct = Counter()
+        for r, s, r2, s2 in product(range(big), repeat=4):
+            u = a * (r + s + r2 + s2) % q
+            for z, z2 in product(range(width), repeat=2):
+                w = (b0 * (r + r2) + b1 * (s + s2) + z + z2) % q
+                direct[u, w] += 1
+        assert direct == twice
+        # A half-period shift negates the odd frequency array. Check j=1
+        # exactly with Z[zeta_8] in the basis 1, zeta_8, zeta_8^2, zeta_8^3.
+        for u in range(q):
+            for w in range(4):
+                coeff = direct[u, w] - direct[u, w + 4]
+                negated = direct[u, (w - 4) % q] - direct[u, w]
+                assert coeff == -negated
+    # For a fixed frequency, averaging along a short kernel displacement
+    # gives a small array, even if u and the last residue are correlated.
+    q, big = 4, 17
+    for a, b0, b1 in product(range(q), repeat=3):
+        if b0 == b1:
+            continue
+        count = Counter((a * (r + s) % q, (b0 * r + b1 * s) % q)
+                        for r, s in product(range(big), repeat=2))
+        joint = convolve(count, count, q)
+        first = [(count[u, 0] - count[u, 2], count[u, 1] - count[u, 3])
+                 for u in range(q)]
+        for u in range(q):
+            products = [(first[i], first[(u - i) % q]) for i in range(q)]
+            re = sum(x * z - y * w for (x, y), (z, w) in products)
+            im = sum(x * w + y * z for (x, y), (z, w) in products)
+            assert (re, im) == (joint[u, 0] - joint[u, 2],
+                                joint[u, 1] - joint[u, 3])
+        assert sum(abs(x) + abs(y) for x, y in first) * 2 <= big**2
+
+
+@mpc_check
+def asymptotic_margin_instances():
+    # Evaluate integer inequalities at powers of two without allocating arrays
+    # of the protocol's size. No claim about practical parameters is intended.
+    for loglam in (128, 160, 192, 224):
+        lam = 1 << loglam
+        logq, t = 5 * loglam, 1 << (loglam // 4)
+        q = 1 << logq
+        m = (lam + 1) * logq + 2 * lam
+        k0 = 64 * t
+        dr = 1 << ((256 * k0 * m - 1).bit_length())
+        qz = 1 << ((q // (8 * t)).bit_length() - 1)
+        assert t**4 == lam
+        assert q < 16 * t * qz and 8 * t * qz <= q
+        assert dr // 2 < 256 * k0 * m <= dr
+        assert F(8 * k0 * m, dr) <= F(1, 2)
+        assert F(8 * t, k0) <= F(1, 8)
+        assert 8 * t * m * (dr - 1) * lam**2 < q
+        assert 4 * m * lam**2 < q
+        assert logq - t < -100 * loglam
+        j = 32 * lam
+        len_h = m * (lam + j) * logq
+        # Round support size up via bit length, entirely in integer arithmetic.
+        upper = (m * lam + j * lam) * logq + m * j * (2 * lam**2 + 1).bit_length()
+        assert 2 * upper + lam < len_h
+        assert (lam + 1) * logq - (m - 1) == 1 - 2 * lam
+
+
+@mpc_check
+def forcing_submaps_and_mass():
+    # V inserts two clean coordinates. The isometry has a nondiagonal Gram.
+    v = ((1, 0), (0, 1), (0, 0), (0, 0))
+    u = mpc_scale(F(1, 5), ((3, 0, 4, 0), (0, 4, 0, 3),
+                        (-4, 0, 3, 0), (0, -3, 0, 4)))
+    rot = mpc_scale(F(1, 5), ((3, -4, 0, 0), (4, 3, 0, 0),
+                          (0, 0, 5, 0), (0, 0, 0, 5)))
+    u = mm(u, rot)
+    assert mm(mpc_transpose(u), u) == identity(4)
+    p = mm(v, mpc_transpose(v))
+    q = minus(identity(4), p)
+    reflection = minus(mpc_scale(2, p), identity(4))
+    uv = mm(u, v)
+    a = mm(p, uv)
+    g = mm(mpc_transpose(a), a)
+    assert g[0][1] != 0
+    after_failure = mm(u, mm(reflection, mm(mpc_transpose(u), mm(q, uv))))
+    a2, fail = mm(p, after_failure), mm(q, after_failure)
+    assert a2 == mpc_scale(2, mm(a, minus(identity(2), g)))
+    assert fail == mm(mm(q, uv), minus(identity(2), mpc_scale(2, g)))
+    second = mm(mpc_transpose(a2), a2)
+    assert mpc_plus(mpc_plus(g, second), mm(mpc_transpose(fail), fail)) == identity(2)
+    for l in range(1, 10):
+        mass = F(1, 2**l)
+        assert mass + (1 - mass) == 1
+        assert (abs(1 - mass) + abs(0 - (1 - mass))) / 2 == 1 - mass
+        assert (mass / 2 + mass / 2) == mass
+    # Missing label is never a correct submission.
+    for good, wrong, missing in product(range(4), repeat=3):
+        total = good + wrong + missing
+        if not total:
+            continue
+        single_error = F(wrong + 2 * missing, 2 * total)
+        assert F(good, total) >= 1 - 2 * single_error
+
+
+@mpc_check
+def resource_caps_and_zero_inputs():
+    for k, lam, inputs, outputs, ands in product((3, 4, 9), (1, 4, 30),
+                                                (0, 5), (0, 4), (0, 3)):
+        d, s, ell = k * lam, lam + 1, 16 * lam
+        n = s**3
+        cross = k * (k - 1) * ands + comb(k, 2) * outputs
+        local = k * ands
+        reg = inputs + outputs + (1 + 3 * d) * local + 4 * n * (k + 4) * cross
+        per = 4 * n * k + 16 * n + 4 * s**2 * (s - 1) + s * (s - 1) + s - 1 + 2
+        assert per <= 4 * n * k + 21 * n + 2
+        f = k * outputs + 3 * d * local + (4 * n * k + 21 * n + 2) * cross
+        fstar = (k - 1) * (f + d * reg)
+        p = 8 * ell * (fstar + 1)
+        assert 8 * ell * fstar < p
+        tables = 2 * p * (k - 1) * (1 + d) * reg
+        calls = max(1, 4 * n * cross + 3 * lam * tables)
+        assert calls >= 1 and (reg or calls == 1)
+
+
+@mpc_check
+def simultaneous_frozen_exchange():
+    # One coalition, three mixed positions, correlated contributions with
+    # a separate frozen failure flag. Retain the label and all later stops.
+    real, ideal = Counter(), Counter()
+    blocks = [((0, 0, 0), 1, False), ((1, 1, 1), 5, False),
+              ((1, 0, 1), 3, True), ((0, 1, 1), 2, False)]
+    for frozen, weight, missing in blocks:
+        for honest in words(3):
+            target = add_bits(honest, frozen)
+            passed = not missing and honest[0] != target[2]
+            real[frozen, missing, honest, target, passed] += weight
+        for target in words(3):
+            honest = add_bits(target, frozen)
+            passed = not missing and honest[0] != target[2]
+            ideal[frozen, missing, honest, target, passed] += weight
+    assert real == ideal
+    assert 0 < sum(w for k, w in ideal.items() if k[-1]) < sum(ideal.values())
+    # A uniform first coordinate alone does not force a uniform XOR.
+    assert Counter(a ^ a for a in (0, 1)) == {0: 2}
+
+
+def same_law(h1, h2):
+    n1, n2 = sum(h1.values()), sum(h2.values())
+    assert n1 and n2
+    assert set(h1) == set(h2)
+    assert all(h1[x] * n2 == h2[x] * n1 for x in h1)
+
+
+@mpc_check
+def three_party_visible_kernel():
+    # A concrete slice of the protocol, one ordered AND contribution and
+    # one private output. Vary all nonempty honest sets and destinations.
+    # Condition only on prescribed corrupt data and already checked zero-use
+    # opening labels. All non-HH zero shares are fixed public offsets here.
+    for mask in range(1, 8):
+        honest = tuple(i for i in range(3) if mask & (1 << i))
+        edges = tuple(combinations(honest, 2))
+        h0, h1 = 0 in honest, 1 in honest
+        classes = defaultdict(list)
+        for p, d, v in words(3):
+            c = corr(p, d, v)
+            classes[None if h0 else c[:2], None if h1 else c[2:]].append(c)
+        for (a_data, b_data), cs in classes.items():
+            for x, y in words(2):
+                for dest in range(3):
+                    real, sim = Counter(), Counter()
+                    for c in cs:
+                        left, right = use(c, x, y)
+                        alpha, beta = x ^ c[1], y ^ c[2]
+                        for flips in words(len(edges)):
+                            for rho in ((0, 1) if dest in honest else (1,)):
+                                z = [left, right, 0]
+                                for f, (i, j) in zip(flips, edges):
+                                    z[i] ^= f
+                                    z[j] ^= f
+                                z[dest] ^= rho
+                                assert xor_bits(z) ^ rho == x * y
+                                real[alpha, beta, tuple(z)] += 1
+                    # The second sampler uses honest inputs only through the
+                    # output at a corrupt destination.
+                    alphas = (0, 1) if h0 else (x ^ a_data[1],)
+                    betas = (0, 1) if h1 else (y ^ b_data[0],)
+                    for alpha, beta in product(alphas, betas):
+                        z = [0, 0, 0]
+                        if not h0:
+                            p, d = a_data
+                            z[0] = p ^ beta * d ^ alpha * beta
+                        if not h1:
+                            v, t = b_data
+                            z[1] = t ^ alpha * v
+                        if dest not in honest:
+                            z[dest] ^= 1
+                        for shares in words(len(honest)):
+                            for i, val in zip(honest, shares):
+                                z[i] = val
+                            if dest not in honest and xor_bits(z) != (x * y) ^ 1:
+                                continue
+                            sim[alpha, beta, tuple(z)] += 1
+                    same_law(real, sim)
+                    # Prefix-dependent abort remains at the original mass.
+                    for rule in (0, 1):
+                        f1 = sum(n for (a, b, z), n in real.items() if (a ^ z[0]) == rule)
+                        f2 = sum(n for (a, b, z), n in sim.items() if (a ^ z[0]) == rule)
+                        assert f1 * sum(sim.values()) == f2 * sum(real.values())
+
+
 def main():
     checks = (
         (test_directional_margins, "directional setup, row, audit and privacy budgets"),
@@ -2198,14 +3040,19 @@ def main():
         (private_check, "private fingerprint, unequal lengths and first false acceptance"),
         (bilateral, "bilateral receipts, both signer roles and exact record checks"),
     )
-    if len(checks) != 46 or len({fn for fn, _ in checks}) != len(checks):
-        raise RuntimeError("Expected exactly 46 distinct finite check groups.")
     if not __debug__:
         raise RuntimeError("Run with assertions enabled.")
-    for check, name in checks:
-        check()
-        print("PASS", name)
-    print("PASS", len(checks), "finite check groups. No asymptotic or cryptographic certification.")
+    if len(checks) != 46 or len(MPC_CHECKS) != 22:
+        raise RuntimeError("Expected 46 two-party and 22 multiparty check groups.")
+    groups = checks + tuple((fn, fn.__name__) for fn in MPC_CHECKS)
+    if len({fn for fn, _ in groups}) != len(groups):
+        raise RuntimeError("Duplicate check group.")
+    for i, (fn, name) in enumerate(groups, 1):
+        fn()
+        print(f"{i:02d}  PASS  {name}")
+    print(f"PASS  {len(groups)} finite check groups "
+          f"({len(checks)} two-party and {len(MPC_CHECKS)} multiparty).")
+    print("Finite examples do not certify security or asymptotic bounds.")
 
 
 if __name__ == "__main__":
