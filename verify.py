@@ -10,11 +10,11 @@ PW denotes the companion encryption paper cited in the bibliography.
 Section 28 and README.md map the group numbers to the manuscript and
 identify supplementary examples, including the legacy seven-bit code.
 """
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, namedtuple
 from fractions import Fraction as F
 from functools import reduce
 from itertools import combinations, product
-from math import comb
+from math import ceil, comb, isqrt
 from operator import xor
 from random import Random
 
@@ -556,8 +556,8 @@ def test_new_budgets():
     tau = dyadic(62)
     assert tau*F(7, 10) < dyadic(12)/3
     assert (tau + dyadic(25))*F(7, 10) < min(bell, dyadic(10)/3)
-    assert 33*dyadic(31) < dyadic(25)
-    assert tau*2**32 < dyadic(25)
+    assert 33*dyadic(31) == F(33, 1 << 31) < dyadic(25)
+    assert tau*2**32 == F(1, 1 << 30) < dyadic(25)
     assert 5*dyadic(22)*F(7, 10) < dyadic(16)
     # Includes the extra k-bit charge in the positive event of PW Sec. 6.5.
     assert (23+1+F(1, 8)+F(1, 8))*F(7, 10) < 64
@@ -566,12 +566,11 @@ def test_new_budgets():
         lam = 1 << power
         n = lam**4
         b, k = n.bit_length(), n >> 22
-        blocks = (n+b-1)//b
-        ell = blocks*(b >> 24) + 2*b*((blocks+(1 << 25)-1) >> 25)
+        ell = syndrome_length(n, b)
         h0 = lam*(lam+1)*(1+lam*(lam**5-1).bit_length())
         kd = 4*b*(n//(512*b))
-        assert ell <= k <= kd
-        # The header exceeds k for the first two sample exponents.
+        assert (b, k) == (4 * power + 1, 1 << (4 * power - 22))
+        assert 0 < ell == outer_length_at_power(4 * power) <= k <= kd
         if power < 30:
             assert h0 > k
         else:
@@ -1243,9 +1242,83 @@ def test_flip_filter():
 
 # Exact checks for the two-party protocols. The larger parameter checks
 # work on bit lengths and rational bounds, not exponentially large tables.
+def syndrome_length(n, b, *, representative=False):
+    assert representative or b == n.bit_length()
+    rows, cutoff, radius = b >> 24, b >> 31, b >> 32
+    assert rows * 2**24 <= b < (rows + 1) * 2**24
+    assert cutoff * 2**31 <= b < (cutoff + 1) * 2**31
+    assert radius * 2**32 <= b < (radius + 1) * 2**32
+    assert 2 * radius <= cutoff
+    if cutoff:
+        assert 33 * b < (rows << 31)  # volume exponent below the row count
+    blocks = (n + b - 1) // b
+    outer = (blocks + 2**25 - 1) >> 25
+    assert (blocks - 1) * b < n <= blocks * b
+    assert (outer - 1) * 2**25 < blocks <= outer * 2**25
+    # Each block still wrong costs at least radius+1 of floor(tau n) errors.
+    wrong = (n >> 62) // (radius + 1)
+    assert wrong * (radius + 1) <= n >> 62 < (wrong + 1) * (radius + 1)
+    assert (wrong * b << 30) <= n <= (outer * b << 25)
+    length = blocks * rows + 2 * b * outer
+    assert length << 23 <= n + b + (b << 24) <= 2 * n
+    return length
+
+
+def check_syndrome_boundaries():
+    # The length envelope already fits at the lower endpoint for b=31.
+    assert 2**30 - (2**24 + 1) * 31 == 553648097
+    assert dyadic(62) * 2**32 == dyadic(30) < dyadic(25)
+    widths = positive = 0
+    for power, offset in product((24, 31, 32), (-1, 0, 1)):
+        b = (1 << power) + offset
+        # Test n=2**(b-1), including actual nonzero inner rows at b=2**24.
+        if power == 24:
+            n = 1 << (b - 1)
+            assert n.bit_length() == b
+        else:
+            # Avoid a multi-gigabit integer. All rounding divisors divide
+            # this period. Independently factor 2**62 out of the modulus
+            # and the dividend before computing the residue.
+            factor = b * (1 + b // 2**32)
+            period = b * (1 + (b >> 32)) << 62
+            assert period == factor * 2**62 and (2 * period).bit_length() < b
+            assert period % (b << 30) == period % ((1 + (b >> 32)) << 62) == 0
+            n = period + pow(2, b - 1, period)
+            assert n == (factor + pow(2, b - 63, factor)) * 2**62
+            exact = (period // b) * (b // 2**24) + period // 2**24
+            assert syndrome_length(period, b, representative=True) == exact <= period >> 22
+        length = syndrome_length(n, b, representative=power > 24)
+        outer_rows = 2 * b * ((n + (b << 25) - 1) // (b << 25))
+        inner_rows = (1 << (power - 24)) - int(offset < 0)
+        assert length - outer_rows == inner_rows * ((n - 1) // b + 1)
+        assert length <= n >> 22
+        widths += 1
+        positive += length > outer_rows
+    assert (widths, positive) == (9, 8)
+    return widths, positive
+
+
 def test_directional_margins():
     # log(1+x)>=x/(1+x), log(1+x)<=x, log(3/2)>=1/3.
     t, gap, slack, tau = dyadic(12), F(37, 1000), dyadic(20), dyadic(62)
+    # Certify the lower bound on (sqrt(2)-sqrt(8/5))/4 by two squarings.
+    residual = 2 - F(8, 5) - (4*gap)**2
+    assert residual > 0 and residual**2 > 4*(4*gap)**2*F(8, 5)
+    # Both substitutions in the ordered tail and row lemma. The disagreement
+    # allowance enters before the square root, the leakage after it.
+    for loss, score, errors, fixed, cost, leakage, row_floor in (
+        (gap, slack, tau, F(1, 32), F(37, 40), dyadic(15), F(8, 10000)),
+        (F(1, 24), dyadic(16), 0, F(1, 8), F(7, 8), dyadic(16), F(1, 100)),
+    ):
+        assert t*loss/(64*(1+t*loss)) > t*(score+t)/2
+        assert F(1, 4096*3) > errors*F(7, 10)
+        exponent = (fixed-F(1, 64))*(1-cost) - F(14, 10*4096)
+        assert exponent > row_floor and exponent/2 > leakage*F(7, 10)
+        for n in (4095, 4096, 4097, 2**62-1, 2**62, 2**62+1):
+            count = -(-n*fixed.numerator // fixed.denominator)
+            assert count-n//64 >= n*(fixed-F(1, 64))
+            assert n//4096 <= F(n, 4096) < n//4096+1
+            assert int(errors*n) <= errors*n < int(errors*n)+1
     assert t*gap/(64*(1+t*gap))-t*(slack+t)/2 > 0
     h = F(3, 40*64)-F(14, 10*4096)
     assert h > F(8, 10000)
@@ -1254,26 +1327,39 @@ def test_directional_margins():
     assert h/2 > dyadic(15)*F(7, 10)
     assert F(9, 10)+F(1, 10*4) == F(37, 40)
     assert 2*(F(1, 33)+F(32, 33)*F(2, 5)) < 1
+    widths, positive = check_syndrome_boundaries()
+    # Sections 2.1, 4.1 and 5.4. Cancel omega in the score gap.
+    # The noisy audit gap and the exponent in (3) differ by a factor of two.
+    A = dyadic(20)
+    score_gap = slack - dyadic(21)
+    audit_gap = A * tau / 2 - A * tau / 4
+    assert score_gap == dyadic(21) and audit_gap == dyadic(84)
+    noisy = 0
     for j in (24, 48, 84, 128):
         lam = 1 << j
         n, k = lam**2, lam
-        A = dyadic(20)
         ell = n >> 22
         b = n.bit_length()
-        blocks = (n+b-1)//b
-        assert blocks*(b >> 24)+2*b*((blocks+(1 << 25)-1) >> 25) <= ell
+        assert syndrome_length(n, b) == outer_length_at_power(2 * j) <= ell
         assert k <= n >> 20 and int(2*A*n)+2*ell+2*k <= n >> 15
-        assert 0 < A*tau*n/8 < A*tau*n/2 < tau*n
+        assert 0 < A*tau*n/8 == F(n, 2**85) < A*tau*n/2 == F(n, 2**83) < tau*n
+        assert 2 * n * (F(1, 2) - F(1, 4))**2 == n * dyadic(3)
+        assert 2 * n * (F(1, 4) - F(1, 8))**2 == n * dyadic(5)
+        assert 2 * (n // 4) * score_gap**2 == n * dyadic(43)
+        assert 2 * n * (2*A - A)**2 == n * dyadic(39)
+        assert 2 * n * audit_gap**2 == n * dyadic(167)
+        noisy += 1
         qbits = (lam**5-1).bit_length()
         rows = (lam+1)*qbits+2*lam
         assert rows*lam**2 < 1 << (qbits-2)
         assert rows-1-lam*qbits >= 2*lam
-        # log2(2 lam^2+1) < 2j+2 bounds the support of the offset commitment.
+        assert (qbits, rows) == (5*j, (5*j+2)*2**j + 5*j)
         J = 32*lam
         logS = (rows*lam+J*lam)*qbits+rows*J*(2*j+2)
-        assert 2*logS+lam < rows*(lam+J)*qbits
+        check_support(lam, J, logS, rows*(lam+J)*qbits)
         traffic = 7*lam**9
-        assert ((traffic+lam) << 20)*dyadic(16) > 2*(traffic+lam)
+        assert ((traffic+lam) << 20)*dyadic(16) == 16*(7*2**(9*j)+2**j) > 2*(traffic+lam)
+    return f"{widths} boundary widths, {positive} with inner rows, {noisy} noisy cases"
 
 
 def test_calls_and_reversals():
@@ -1604,6 +1690,10 @@ def binary(rows, x):
 
 def constants():
     s, gap = F(1, 4096), F(1, 65536)
+    # Honest preparation in (B19), with the test minimum and both counts.
+    assert 2*(F(1, 2)-F(1, 4))**2 == F(1, 8)
+    assert 2*(F(1, 4)-F(1, 8))**2 == F(1, 32)
+    assert 2*F(1, 4)*gap**2 == dyadic(32)/2
     check(F(1, 64) / (24 + s) > (gap + s) / 2, "positive beta")
     lower = F(7, 64 * 8) - F(2, 4096)
     check(lower > F(1, 100) and lower / 2 > F(1, 65536), "gamma")
@@ -2431,11 +2521,66 @@ def noncommuting_resampling():
             assert F(second, 256) >= F(first, 64) ** 2
 
 
-@mpc_check
-def repetition_and_budget():
+def bounded_exhaustion(size, lam):
+    # Sections 3.1, 18.1 and 19.2. Count padded tapes returning one fixed
+    # letter, either on the first draw or after a rejected first draw.
+    width = 1 << (size - 1).bit_length()
+    rejected = width - size
+    assert size <= width < 2 * size and 0 <= 2 * rejected < width
+    tapes, one = 1, 0
+    for _ in range(2 * lam):
+        one = tapes + rejected * one
+        tapes *= width
+    failed = rejected**(2 * lam)
+    assert size * one + failed == tapes == width**(2 * lam)
+    assert F(one, tapes) <= F(1, size) and F(failed, tapes) <= dyadic(2 * lam)
+    return F(failed, tapes)
+
+
+def pad_budget(k, b, lam):
+    # (M1), (M8). The traffic cap is an independent input, fixed before
+    # initialization. Retain the stronger rational leakage check (ln 2 < 1).
     delta = F(1, 10**6)
     gamma = F(1, 10**11) * delta**2 / 33
     c = gamma * delta / 512
+    assert c == F(1, 16896 * 10**29) and 59185 < c * 10**38 < 59195
+    edges, h, l0 = comb(k, 2), lam**2, lam
+    r = b + 2 * lam + 4
+    j0 = edges * (4 * h + 4 * l0 + 32)
+    v = 16 * (2 * r + edges * (b + 1) + j0 + b + 2 * lam + 1) / c
+    s = ceil(v)
+    n, j1 = s**2, edges * (b + 1) * s
+    assert s - 1 < v <= s and s >= r and n >= max(h, 2 / gamma)
+    assert c * n >= 2 * s * r + j0 + j1 + b + 2 * lam
+    if (k, b, lam) == (3, 1, 128):
+        assert (edges, r, j0) == (3, 261, 198240)
+        assert s == 53803892736 * 10**29
+        assert 28948 * 10**75 < n < 28949 * 10**75
+
+    dimensions, charges = pad_reference(k, b, lam)
+    assert (edges, h, l0, r, j0, s, n, j1) == dimensions
+    gap = F(2, 3) - F(1, 2)
+    assert gap == F(1, 6) > 0 and 2 * ((h + 1) // 2) >= h
+    x, y = F(1, 2) - F(27, 32), F(1, 4)
+    assert x < 0 and 2 * y**2 > x**2  # omega - 27/32 > 0
+    score = (h * (x*x + 2*y*y), h * 2*x*y)
+    assert score == (F(249 * lam**2, 1024), F(-176 * lam**2, 1024))
+    count = 2 * h * gap**2
+    assert count == F(lam**2, 18)
+    # Alice asks n+h ternary rows, Bob only n columns. Pad both in (M9).
+    failed = bounded_exhaustion(3, lam)
+    assert failed == F(1, 4)**(2 * lam)
+    eps_q = 2 * edges * (n + h) * failed
+    assert edges * ((n + h) + n) * failed <= eps_q
+    eps_a = eps_q + edges * (dyadic(l0) + dyadic(lam))
+    per_edge = 2 * (n + h) * dyadic(4 * lam)
+    assert (eps_q, per_edge, eps_a) == charges
+    # Separate honest abort from the statistical replacement cost.
+    return eps_a, per_edge, (count, 0), score
+
+
+@mpc_check
+def repetition_and_budget():
     assert 72**2 * F(48, 10**11) < F(1, 64**2)
     assert F(1, 3) + F(2, 3) * F(1, 4) == F(1, 2)
     assert F(2, 3) * F(3, 4) == F(1, 2)
@@ -2448,19 +2593,11 @@ def repetition_and_budget():
                    for i in range(3)]
         # ln(1/p) >= 1-p for 0<p<=1.
         assert dot(lengths, lengths) <= 24 * mass**2 * (1 - mass)
+    cases = 0
     for k, b, lam in product((3, 4, 17, 101), (1, 100, 10**12), (1, 3, 128)):
-        edges = comb(k, 2)
-        r = b + 2 * lam + 4
-        j0 = edges * (4 * lam**2 + 4 * lam + 32)
-        v = 16 * (2 * r + edges * (b + 1) + j0 + b + 2 * lam + 1) / c
-        s = -(-v.numerator // v.denominator)
-        if (k, b, lam) == (3, 1, 128):
-            assert (edges, r, j0) == (3, 261, 198240)
-            assert s == 53803892736 * 10**29
-            assert 28948 * 10**75 < s*s < 28949 * 10**75
-        j1 = edges * (b + 1) * s
-        assert s >= r and s * s >= max(lam**2, 2 / gamma)
-        assert c * s**2 >= 2 * s * r + j0 + j1 + b + 2 * lam
+        pad_budget(k, b, lam)
+        cases += 1
+    return f"{cases} ternary sampler and M9 cases"
 
 
 def mat_vec(rows, v):
@@ -3032,36 +3169,74 @@ def conditional_ciphertext_convolution():
         assert sum(abs(x) + abs(y) for x, y in first) * 2 <= big**2
 
 
+def matrix_parameters(lam):
+    # Sections 1.1 and 23.1--23.2. Both ceilings are exact at ties.
+    assert lam >= 2
+    bits = (lam**5 - 1).bit_length()
+    t = isqrt(isqrt(lam - 1)) + 1
+    assert 2**(bits - 1) < lam**5 <= 2**bits
+    assert (t - 1)**4 < lam <= t**4
+    return bits, (lam + 1) * bits + 2 * lam, t
+
+
 @mpc_check
 def asymptotic_margin_instances():
-    # Evaluate integer inequalities at powers of two without allocating arrays
-    # of the protocol's size. No claim about practical parameters is intended.
-    for loglam in (128, 160, 192, 224):
-        lam = 1 << loglam
-        logq, t = 5 * loglam, 1 << (loglam // 4)
+    # Include both neighbors of the original fourth powers, and centers
+    # whose fourth roots are already nonintegral. No large arrays are built.
+    cases = rounded = 0
+    for power, offset in product((128, 129, 160, 161, 192, 193, 224, 225), (-1, 0, 1)):
+        lam = (1 << power) + offset
+        logq, m, t = matrix_parameters(lam)
+        assert (t**4 == lam) == (power % 4 == 0 and offset == 0)
         q = 1 << logq
-        m = (lam + 1) * logq + 2 * lam
         k0 = 64 * t
         dr = 1 << ((256 * k0 * m - 1).bit_length())
         qz = 1 << ((q // (8 * t)).bit_length() - 1)
-        assert t**4 == lam
+        assert weight(dr) == weight(qz) == 1
         assert q < 16 * t * qz and 8 * t * qz <= q
         assert dr // 2 < 256 * k0 * m <= dr
         assert F(8 * k0 * m, dr) <= F(1, 2)
-        assert F(8 * t, k0) <= F(1, 8)
-        assert 8 * t * m * (dr - 1) * lam**2 < q
+        assert F(8 * t, k0) == F(1, 8)
+        # (M15). Check the endpoints separately before combining them.
+        error = t * m * (dr - 1) * lam**2
+        z_max = t * (qz - 1)
+        assert (error, z_max) == decoding_endpoints(lam)
+        assert 0 < 8 * error < q and 0 < 8 * z_max < q
+        assert 4 * (error + z_max) < q
         assert 4 * m * lam**2 < q
-        assert logq - t < -100 * loglam
+        assert logq - t < -100 * (lam - 1).bit_length()
         j = 32 * lam
         len_h = m * (lam + j) * logq
-        # Round support size up via bit length, entirely in integer arithmetic.
         upper = (m * lam + j * lam) * logq + m * j * (2 * lam**2 + 1).bit_length()
-        assert 2 * upper + lam < len_h
+        check_support(lam, j, upper, len_h)
+        assert (lam + 1) * logq - m == -2 * lam
         assert (lam + 1) * logq - (m - 1) == 1 - 2 * lam
+        cases += 1
+        rounded += t**4 > lam
+    assert (cases, rounded) == (24, 20)
+    return f"{cases} M15 cases, {rounded} nonintegral fourth roots"
 
 
 @mpc_check
 def forcing_submaps_and_mass():
+    # A change of the second success operator costs two vector differences.
+    # Charge final failure separately, then sum over serial moves.
+    for i in range(65):
+        eta = F(i, 64)
+        assert 2*(2*eta)+(2*eta)**2 == F(i*(64+i), 1024) <= 8*eta == F(i, 8)
+    # Separate the receiver's statistical forcing cost, the sender's K
+    # change and the per-position terms. Test each coefficient in isolation.
+    for lam, positions in product((2, 17, 128), (1, 9, 257)):
+        bits, rows, _ = matrix_parameters(lam)
+        lk, j = rows*(lam+1)*bits, 32*lam
+        lt, expected = positions*lk, edge_coefficients(lam, positions)
+        for axis, (delta0, beta, short, loss, lwe) in enumerate(identity(5)):
+            receiver = 8*lt*(delta0+beta) + positions*short
+            sender = 8*lk*F(2*j*lwe, 2) + lwe + positions*(loss+lwe)
+            combined = 8*lt*(delta0+beta) + positions*(short+loss) + (8*lk*j+1+positions)*lwe
+            assert (receiver, sender, combined) == expected[axis]
+            barrier = receiver+sender - 8*lt*(delta0+beta) - (8*lk*j+1)*lwe
+            assert barrier == (0, 0, positions, positions, positions)[axis]
     # V inserts two clean coordinates. The isometry has a nondiagonal Gram.
     v = ((1, 0), (0, 1), (0, 0), (0, 0))
     u = mpc_scale(F(1, 5), ((3, 0, 4, 0), (0, 4, 0, 3),
@@ -3085,9 +3260,9 @@ def forcing_submaps_and_mass():
     assert mpc_plus(mpc_plus(g, second), mm(mpc_transpose(fail), fail)) == identity(2)
     for l in range(1, 10):
         mass = F(1, 2**l)
-        assert mass + (1 - mass) == 1
-        assert (abs(1 - mass) + abs(0 - (1 - mass))) / 2 == 1 - mass
-        assert (mass / 2 + mass / 2) == mass
+        missing = F(2**l - 1, 2**l)
+        assert mass + missing == 1 and (abs(1 - mass) + abs(0 - (1 - mass))) / 2 == missing
+        assert (mass / 2 + mass / 2) == F(1, 1 << l)
     # Missing label is never a correct submission.
     for good, wrong, missing in product(range(4), repeat=3):
         total = good + wrong + missing
@@ -3097,9 +3272,40 @@ def forcing_submaps_and_mass():
         assert F(good, total) >= 1 - 2 * single_error
 
 
+def check_composition(k, lam, calls, eps_b, reference):
+    # Sections 25.3--25.4 and 26. Test accounting even below the decoding threshold.
+    assert (calls, eps_b) == (reference.calls, reference.eps_b)
+    bits, rows, t = matrix_parameters(lam)
+    edges = comb(k, 2)
+    lk, j = rows * (lam + 1) * bits, 32 * lam
+    lt = calls * lk
+    delta0, loss = dyadic(lam + 1), (1 << bits) * dyadic(t)
+    expected_bits, expected_rows, root = matrix_reference(lam)
+    units = 1 << 20
+    impl = units * dyadic(lam)
+    if lam == 128:
+        assert impl == dyadic(108)
+    assert (bits, rows, t, j) == (expected_bits, expected_rows, root, lam << 5)
+    assert (delta0, loss) == (F(1, 2 << lam), F(2**expected_bits, 2**root))
+    c, d = composition_coefficients(k, lam, reference)
+    for axis, (radical, beta, lwe) in enumerate(((0, 0, 0),) + identity(3)):
+        short = radical * delta0
+        eps_c = eps_b + impl + edges * (8 * lt * (delta0 + beta)
+                 + calls * (short + loss) + (8 * lk * j + 1 + calls) * lwe)
+        eps_d = eps_b + edges * calls * (short + loss + lwe) + impl
+        # Axis zero tests the constant. Each unit vector adds one
+        # coefficient, including the positive sqrt(2) term in delta_*.
+        assert short == F(int(axis == 1), 2 << lam)
+        point = tuple(int(axis == i) for i in (1, 2, 3))
+        assert (radical, beta, lwe) == point
+        assert eps_c == c[0] + (c[axis] if axis else 0)
+        assert eps_d == d[0] + (d[axis] if axis else 0)
+
+
 @mpc_check
 def resource_caps_and_zero_inputs():
-    for k, lam, inputs, outputs, ands in product((3, 4, 9), (1, 4, 30),
+    budgets = empty_cases = compositions = 0
+    for k, lam, inputs, outputs, ands in product((3, 4, 9), (1, 4, 30, 128),
                                                 (0, 5), (0, 4), (0, 3)):
         d, s, ell = k * lam, lam + 1, 16 * lam
         n = s**3
@@ -3109,12 +3315,58 @@ def resource_caps_and_zero_inputs():
         per = 4 * n * k + 16 * n + 4 * s**2 * (s - 1) + s * (s - 1) + s - 1 + 2
         assert per <= 4 * n * k + 21 * n + 2
         f = k * outputs + 3 * d * local + (4 * n * k + 21 * n + 2) * cross
+        rstar = (1 + d) * reg
         fstar = (k - 1) * (f + d * reg)
         p = 8 * ell * (fstar + 1)
         assert 8 * ell * fstar < p
-        tables = 2 * p * (k - 1) * (1 + d) * reg
-        calls = max(1, 4 * n * cross + 3 * lam * tables)
-        assert calls >= 1 and (reg or calls == 1)
+        m0 = 3 * lam
+        tables = 2 * p * (k - 1) * rstar
+        calls = max(1, 4 * n * cross + m0 * tables)
+        empty = inputs == outputs == ands == 0
+        assert calls >= 1 and (calls == 1) == empty
+        ref = compiler_reference(k, lam, inputs, outputs, ands)
+        assert reg == ref.reg
+        assert calls == ref.calls
+        draws = ell * fstar * rstar
+        index = draws * dyadic(2 * lam)
+        available_counts = (p, p - ell * fstar)
+        for available in available_counts:
+            failure = bounded_exhaustion(available, lam)
+            assert failure == rejection_probability(available, lam) and draws * failure <= index
+        assert (draws == 0) == empty
+        # (M14), with and without (M9). The fixed b is a test input only.
+        eps_a, per_edge, count, score = pad_budget(k, 10**12, lam)
+        direct = (tables * dyadic((m0 + 1) // 2) + fstar * F(11, 14)**ell
+                  + (reg + local) * dyadic(lam) + cross * F(3, 4)**lam + index)
+        eps_b = eps_a + direct
+        # Compare with a separate expansion over verifier copies.
+        assert (d, s, ell, n, cross, local, per) == ref.uses
+        assert (f, rstar, fstar, p, m0, tables) == ref.cells
+        assert (available_counts, draws, index) == ref.sampling
+        assert (direct == 0) == empty
+        assert eps_a == ref.eps_a
+        assert direct == ref.direct
+        assert eps_b == ref.eps_b
+
+        # Honest abort has different terms (Section 22). Use (u,v) as
+        # the key for exp[-(u+v sqrt(2))], including (0,0) for constants.
+        edges = comb(k, 2)
+        abort = Counter({(0, 0): index, (F(n, 2), 0): cross})
+        for _ in range(edges):
+            abort[0, 0] += per_edge
+            abort[count] += 1
+            abort[score] += 1
+        shortage = 2 * (4 * n) * (F(1, 2) - F(1, 4))**2
+        assert shortage == F((lam + 1)**3, 2)
+        assert dict(abort) == ref.abort
+
+        budgets += 1
+        empty_cases += empty
+        if lam >= 2:  # Section 23.1
+            check_composition(k, lam, calls, eps_b, ref)
+            compositions += 1
+    assert (budgets, empty_cases, compositions) == (96, 12, 72)
+    return f"{budgets} M14 cases, {empty_cases} empty, {compositions} M16/M17 cases"
 
 
 @mpc_check
@@ -3204,6 +3456,144 @@ def three_party_visible_kernel():
                         assert f1 * sum(sim.values()) == f2 * sum(real.values())
 
 
+# Independent finite arithmetic. Start from the sample inputs, so an error
+# in a shared intermediate cannot also change the expected result.
+def outer_length_at_power(power):
+    # At these literal lengths n = 2**power the inner check has no rows.
+    # Collapse the nested ceilings to a single division of n-1.
+    width = power + 1
+    assert width < 2**24
+    return 2 * width * (1 + (2**power - 1) // (width * 2**25))
+
+
+def rejection_probability(size, lam):
+    # All 2*lambda draws must land in the unused part of the binary range.
+    width = 1
+    while width < size:
+        width *= 2
+    return (1 - F(size, width))**(2 * lam)
+
+
+def pad_reference(k, b, lam):
+    # Expand (M8) with 1/c = 33 * 512 * 10**29. The ceiling is exact.
+    pairs = k * (k - 1) // 2
+    j0 = 4 * pairs * (lam * (lam + 1) + 8)
+    scale = (pairs + 3) * b + 6 * lam + 9 + pairs + j0
+    side = scale * 16 * 33 * 512 * 10**29
+    disclosure = pairs * (b * side + side)
+    dimensions = (pairs, lam**2, lam, b + 2 * (lam + 2), j0, side, side * side, disclosure)
+    per_pair = F(side * side + lam * lam, 2**(4 * lam - 1))
+    exhausted = pairs * per_pair
+    return dimensions, (exhausted, per_pair, exhausted + F(pairs, 2**(lam - 1)))
+
+
+def matrix_reference(lam):
+    # Double up to the modulus and bisect for the first fourth power >= lambda.
+    bits, q = 0, 1
+    target = lam**5
+    while q < target:
+        bits += 1
+        q *= 2
+    low, high = 0, lam
+    while high - low > 1:
+        mid = (low + high) // 2
+        if mid**4 < lam:
+            low = mid
+        else:
+            high = mid
+    return bits, bits + lam * (bits + 2), high
+
+
+def decoding_endpoints(lam):
+    bits, rows, root = matrix_reference(lam)
+    box, span = 1, 2**bits
+    while box < 16384 * root * rows:
+        box *= 2
+    while 8 * root * span > 2**bits:
+        span //= 2
+    return rows * lam**2 * (root * box - root), root * span - root
+
+
+def check_support(lam, j, upper, length):
+    # 2*lambda**2 + 1 uses one more bit than lambda**2.
+    bits, rows, _ = matrix_reference(lam)
+    width = (lam * lam).bit_length() + 1
+    assert j == lam << 5
+    assert upper == lam * (bits * (rows + 32 * lam) + 32 * rows * width)
+    assert 2 * upper + lam < length == 33 * lam * rows * bits
+
+
+def edge_coefficients(lam, positions):
+    # At the five unit vectors, use M - 2*lambda = (lambda+1)b_q.
+    _, rows, _ = matrix_reference(lam)
+    key = rows * (rows - 2 * lam)
+    force = 8 * key * positions
+    switch = 256 * lam * key + 1
+    roles = ((force, 0), (force, 0), (positions, 0), (0, positions), (0, switch + positions))
+    return tuple((r, s, r + s) for r, s in roles)
+
+
+CompilerReference = namedtuple("CompilerReference",
+                               "uses reg cells calls sampling eps_a direct eps_b abort")
+
+
+def compiler_reference(k, lam, inputs, outputs, ands):
+    # Section 22. Each owner has k-1 possible peers for a product. For
+    # outputs count each pair just once, at its higher-numbered endpoint.
+    d = lam * k
+    n = (1 + lam)**3
+    cross = sum((k - 1) * ands + i * outputs for i in range(k))
+    local = sum(ands for _ in range(k))
+    per = 4 * (k + 5) * n - 3 * (lam + 1)**2 + 1
+    uses = (d, lam + 1, lam << 4, n, cross, local, per)
+    trials = 4 * n * cross
+    flags = k * trials
+    splits = 3 * k**2 * lam * ands
+    reg = inputs + outputs + local + splits + flags + 4 * trials
+    affine = k * outputs + splits + flags + (21 * n + 2) * cross
+    rows = reg + d * reg
+    claims = affine + d * reg
+    copies = range(k - 1)
+    total_claims = sum(claims for _ in copies)
+    capacity = 128 * lam * (total_claims + 1)
+    per_copy = 2 * capacity * rows
+    tables = sum(per_copy for _ in copies)
+    cells = (affine, rows, total_claims, capacity, 3 * lam, tables)
+    calls = max(1, trials + sum(3 * lam * per_copy for _ in copies))
+
+    # (M14). Combine table, affine and index costs within each verifier.
+    available = (capacity, 16 * lam * (7 * total_claims + 8))
+    draws = sum(claims * rows * 16 * lam for _ in copies)
+    index = F(draws, 4**lam)
+    table = F(per_copy, 2**ceil(F(3 * lam, 2)))
+    claim = (1 - F(3, 14))**(16 * lam) + F(16 * lam * rows, 4**lam)
+    direct = sum(table + claims * claim for _ in copies)
+    direct += F(reg, 2**lam) + F(local, 2**lam) + cross * (1 - F(1, 4))**lam
+    _, (exhausted, _, eps_a) = pad_reference(k, 10**12, lam)
+
+    # Independently identify each exponential and its multiplicity.
+    pairs = sum(range(k))
+    abort = {(0, 0): index + exhausted, (F(n, 2), 0): cross,
+             (F(lam**2, 18), 0): pairs,
+             (F(249 * lam**2, 1024), F(-11 * lam**2, 64)): pairs}
+    return CompilerReference(uses, reg, cells, calls, (available, draws, index),
+                             eps_a, direct, eps_a + direct, abort)
+
+
+def composition_coefficients(k, lam, reference):
+    # (M16), (M17) in order of constant, sqrt(2), beta, epsilon_L.
+    bits, rows, root = matrix_reference(lam)
+    key = rows * (rows - 2 * lam)
+    pairs = k * (k - 1) // 2
+    uses = pairs * reference.calls
+    shared = reference.eps_b + F(2**20, 2**lam) + F(uses * 2**bits, 2**root)
+    radical = F(uses, 2**(lam + 1))
+    force = 8 * key * uses
+    switch = pairs * (256 * lam * key + 1)
+    return ((shared + F(force, 2**(lam + 1)), radical, force, switch + uses),
+            (shared, radical, 0, uses))
+
+
 def main():
     checks = (
         (test_directional_margins, "directional setup, row, audit and privacy budgets"),
@@ -3261,8 +3651,8 @@ def main():
     if len({fn for fn, _ in groups}) != len(groups):
         raise RuntimeError("Duplicate check group.")
     for i, (fn, name) in enumerate(groups, 1):
-        fn()
-        print(f"{i:02d}  PASS  {name}")
+        detail = fn()
+        print(f"{i:02d}  PASS  {name}" + (f"  ({detail})" if detail else ""))
     print(f"PASS  {len(groups)} finite check groups "
           f"({len(checks)} two-party and {len(MPC_CHECKS)} multiparty).")
     print("Finite examples do not certify security or asymptotic bounds.")

@@ -1,6 +1,6 @@
 # Sourceless Device-Independent Post-Quantum Batch Oblivious Transfer, Active Two-Party and Multiparty Computation, and Bilateral Non-Malleable Certified Deletion in General Operator Algebras
 
-Qian Peng and Peiwei Wu · January 1, 2027 · v1.2.0
+Qian Peng and Peiwei Wu · January 1, 2027 · v1.2.1
 
 [First release](https://doi.org/10.5281/zenodo.25856595) · [Concept DOI](https://doi.org/10.5281/zenodo.25856594) · [Source repository](https://github.com/zxcipo753/sourceless-di-pq-batch-ot-active-2pc-certified-deletion)
 
@@ -55,10 +55,10 @@ OMP_NUM_THREADS=1 python3 -I -B -W error verify.py
 | 8–9 | Erasure coupling and zero-syndrome budgets | (15)–(17), (D12) |
 | 10–13, 20, 24–27, 37–38 | Sampling, ordered products, moments and filters, with additional companion examples | (D1)–(D10), (6)–(7) |
 | 14–19, 21–23, 28–36 | Supplementary and legacy examples. Group 14 uses a seven-bit quotient, separate from the current greedy code. | §28 |
-| 39–46 | Paths, openings, fingerprints and exact receipts, including mixed commands, stops and late presentations | (B2)–(B18), §§11–13 |
+| 39–46 | Paths, openings, fingerprints and exact receipts, including mixed commands, stops and late presentations | (B2)–(B19), §§11–13 |
 | 47–51 | Square game, splitting, repetition, joint extraction and scale | (M1)–(M9) |
 | 52–59 | Registration, checked products, two AND gates and an XOR, refresh and selective delivery | (M10)–(M13), §§19–21 |
-| 60–66 | OT conversion, rounding, convolution, forcing, missing submissions and resource caps | (M14)–(M16), (M18) |
+| 60–66 | OT conversion, rounding, convolution, forcing, missing submissions and resource caps | (M14)–(M18) |
 | 67–68 | Frozen-vector translation and one ordered contribution with one output for each nonempty honest set and destination | (M17), (M13) |
 
 All 68 groups are deterministic. Group 50 checks the scale illustration in (M8). Even $k=3$, $b=1$ and $\lambda=128$ give about $2.895\times10^{79}$ square positions per edge, before budgeting full compiler traffic. Group 57 retains a partial last action and the next failed guard. Group 59 samples a fixed control pattern. Group 67 assumes the freeze order. These examples do not prove security, the LWE assumption, asymptotic bounds or claims about arbitrary normal instruments.
@@ -68,3 +68,7 @@ All 68 groups are deterministic. Group 50 checks the scale illustration in (M8).
 See `CITATION.cff` for the preferred preprint citation and `LICENSE` for terms. The manuscript is licensed under CC BY 4.0 and the verification program under the MIT License.
 
 [Contact Qian Peng](mailto:qianpeng@student.unimelb.edu.au)
+
+## AI Disclosure
+
+Qian Peng and Peiwei Wu conceived the research program, formulated the algorithmic framework and proof strategy, reviewed and revised the manuscript, and take responsibility for the content of the paper. AI assistants (Antigravity and Codex) contributed to proof exploration, verification scripting, and manuscript drafting.

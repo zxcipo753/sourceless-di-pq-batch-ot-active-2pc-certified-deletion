@@ -2,7 +2,7 @@
   "title": "Sourceless Device-Independent Post-Quantum Batch Oblivious Transfer, Active Two-Party and Multiparty Computation, and Bilateral Non-Malleable Certified Deletion in General Operator Algebras",
   "upload_type": "publication",
   "publication_type": "preprint",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "publication_date": "2027-01-01",
   "creators": [
     {
@@ -14,7 +14,7 @@
       "orcid": "0009-0008-3096-1669"
     }
   ],
-  "description": "First released on 2027-01-01 (v1 DOI: 10.5281/zenodo.25856595).\n\nWe construct sourceless device-independent batch oblivious transfer of strings and active two-party computation with abort. Simulation is statistical against the physical receiver efficient through certification and computational against the corrupt physical sender through the final test. A dimension-free entropy bound limits bilateral everlasting privacy at delivery. A separate protocol permits erasure of both alternatives before delivery.\n\nIn a bilateral exchange each holder can read or erase independently. Statistical privacy at an honest issuer's erasure decision includes the true opening and the original event mass. The marked directions are fixed before execution, and unmarked payloads agree across experiments. Non-malleability concerns computational integrity of the exact endorsed classical record under an authenticated honest root, averaged over fresh key generation. Issuance does not prove arrival of the final packet. For polynomial bounds on record length and the number of presentations, each party can recognize its own completed record with a short private fingerprint even after unbounded computation.\n\nFor k >= 3 parties we construct active multiparty computation in the commuting-operator model, including type III von Neumann algebras. A nonempty static coalition of at most k - 1 parties can selectively suppress whole honest output lists in one stand-alone execution. With no corruption, a common abort can depend causally on the input-free setup history on the supplied joint state. The simulator cannot read honest input registers. Correlations inherited from that state are permitted.\n\nJoint pads protect honest links. A statistical straight-line compiler uses ideal pairwise bit oblivious transfer. On timed authenticated public links with rushing, the MPC simulator uses bounded rewinding only for serial one-bit coin flips, with coherent access to each full finite response and its adjoint, including retained private work. No laboratory is rewound. A global synchronous exchange permits straight-line simulation when the simulator reads the frozen classical vector of corrupt contributions, addresses and omissions before supplying honest envelopes. A lower bound applies to a single forward sender simulator runnable by an ordinary receiver through pair submission. The multiparty results do not claim multiparty certified deletion.\n\nComputational comparisons, including public receipt integrity through the tested presentation, assume decisional learning with errors against nonuniform polynomial-size quantum circuits with arbitrary polynomial-qubit advice independent of each fresh instance.",
+  "description": "First released on 2027-01-01 (v1 DOI: 10.5281/zenodo.25856595; original v1 title: \"Sourceless device-independent post-quantum batch oblivious transfer, active two-party computation, and certified delivery-or-erasure in general operator algebras\"); expanded on 2027-01-01 to include bilateral non-malleable certified deletion and active multiparty computation (v1.2.0 DOI: 10.5281/zenodo.25859495).\n\nWe construct sourceless device-independent batch oblivious transfer of strings and active two-party computation with abort. Simulation is statistical against the physical receiver efficient through certification and computational against the corrupt physical sender through the final test. A dimension-free entropy bound limits bilateral everlasting privacy at delivery. A separate protocol permits erasure of both alternatives before delivery.\n\nIn a bilateral exchange each holder can read or erase independently. Statistical privacy at an honest issuer's erasure decision includes the true opening and the original event mass. The marked directions are fixed before execution, and unmarked payloads agree across experiments. Non-malleability concerns computational integrity of the exact endorsed classical record under an authenticated honest root, averaged over fresh key generation. Issuance does not prove arrival of the final packet. For polynomial bounds on record length and the number of presentations, each party can recognize its own completed record with a short private fingerprint even after unbounded computation.\n\nFor k >= 3 parties we construct active multiparty computation in the commuting-operator model, including type III von Neumann algebras. A nonempty static coalition of at most k - 1 parties can selectively suppress whole honest output lists in one stand-alone execution. With no corruption, a common abort can depend causally on the input-free setup history on the supplied joint state. The simulator cannot read honest input registers. Correlations inherited from that state are permitted.\n\nJoint pads protect honest links. A statistical straight-line compiler uses ideal pairwise bit oblivious transfer. On timed authenticated public links with rushing, the MPC simulator uses bounded rewinding only for serial one-bit coin flips, with coherent access to each full finite response and its adjoint, including retained private work. No laboratory is rewound. A global synchronous exchange permits straight-line simulation when the simulator reads the frozen classical vector of corrupt contributions, addresses and omissions before supplying honest envelopes. A lower bound applies to a single forward sender simulator runnable by an ordinary receiver through pair submission. The multiparty results do not claim multiparty certified deletion.\n\nComputational comparisons, including public receipt integrity through the tested presentation, assume decisional learning with errors against nonuniform polynomial-size quantum circuits with arbitrary polynomial-qubit advice independent of each fresh instance.",
   "keywords": [
     "device-independent quantum cryptography",
     "post-quantum cryptography",
@@ -35,5 +35,29 @@
   "language": "eng",
   "license": "cc-by-4.0",
   "access_right": "open",
-  "notes": "The manuscript is licensed under CC BY 4.0. The accompanying Python verification program is released under the MIT License."
+  "notes": "The manuscript is licensed under CC BY 4.0. The accompanying Python verification program is released under the MIT License.",
+  "related_identifiers": [
+    {
+      "identifier": "10.5281/zenodo.25859495",
+      "relation": "isNewVersionOf",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "https://github.com/zxcipo753/sourceless-di-pq-batch-ot-active-2pc-certified-deletion",
+      "relation": "isSupplementedBy",
+      "scheme": "url"
+    },
+    {
+      "identifier": "10.5281/zenodo.25856018",
+      "relation": "cites",
+      "scheme": "doi"
+    }
+  ],
+  "contributors": [
+    {
+      "name": "Peng, Qian",
+      "type": "ContactPerson",
+      "orcid": "0009-0009-2486-2485"
+    }
+  ]
 }
