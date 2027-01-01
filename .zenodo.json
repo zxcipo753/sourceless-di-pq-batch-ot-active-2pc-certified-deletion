@@ -1,0 +1,31 @@
+{
+  "title": "Sourceless device-independent post-quantum batch oblivious transfer, active two-party computation, and certified delivery-or-erasure in general operator algebras",
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "version": "1.0.0",
+  "publication_date": "2027-01-01",
+  "creators": [
+    {
+      "name": "Peng, Qian",
+      "orcid": "0009-0009-2486-2485"
+    },
+    {
+      "name": "Wu, Peiwei",
+      "orcid": "0009-0008-3096-1669"
+    }
+  ],
+  "description": "We construct a device-independent protocol for transferring a batch of strings without trusting the quantum source. A single private classical controller tests two isolated laboratories that may retain memory. The proof allows arbitrary mutually commuting von Neumann algebras and uses decisional learning with errors against quantum circuits with independent advice at the computational interfaces. After certification, the view of a corrupt receiver admits statistical simulation with one choice per pair, even under unrestricted later observation. The same protocol gives computational simulation against a corrupt sender. One offline batch supports active two-party evaluation of classical circuits with abort. We prove a dimension-free entropy bound that rules out everlasting privacy in both directions at successful delivery for purifiable endpoints. We also construct a protocol in which the receiver can choose delivery or certify erasure after a common encrypted transmission. Accepted erasure releases the actual decryption material but gives no application output.",
+  "keywords": [
+    "device-independent quantum cryptography",
+    "post-quantum cryptography",
+    "oblivious transfer",
+    "certified deletion",
+    "everlasting security",
+    "two-party computation",
+    "von Neumann algebras"
+  ],
+  "language": "eng",
+  "license": "cc-by-4.0",
+  "access_right": "open",
+  "notes": "The manuscript is licensed under CC BY 4.0. The accompanying Python verification program is released under the MIT License."
+}
